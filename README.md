@@ -24,10 +24,12 @@ Bei Änderungen an Dateien `V` in `sw.js` erhöhen.
 ## Datenmodell (Object Stores)
 `trips`, `items`, `bookings` (Segmente als Textliste), `places`, `tasks`, `packing`, `infos`, `docs` (Blobs), `settings` (Wechselkurse, Wetter-Cache, Vorlagen, Proxy-URL, Backup-Zeitpunkt).
 
-## Ortssuche (Google Places) einrichten
-1. `npm i -g wrangler`, `wrangler secret put GOOGLE_PLACES_API_KEY`, `ALLOWED_ORIGIN` in `wrangler.toml` setzen, `wrangler deploy`.
-2. Worker-URL in der App unter Einstellungen → Ortssuche-Proxy eintragen.
-Place ID, Name, Adresse, Koordinaten werden gespeichert. Fotos werden nur online über den Proxy geladen (nicht gespeichert). **Prüfe die aktuellen Google-Bedingungen** (u. a. zeitliche Begrenzung beim Speichern von Koordinaten und Pflicht zur Quellenangabe) und passe das ggf. an; ich habe sie hier nicht abschließend geprüft.
+## Ortssuche (ohne Einrichtung, kostenlos)
+Standardmäßig nutzt die App **Photon** (Namens-/Adresssuche) und **Overpass** (Kategorie-Suche, z. B. „Restaurant in Bangkok“, „Café in Chiang Mai“) mit OpenStreetMap-Daten, ohne Schlüssel und ohne Konto. Fotos kommen – wenn ein passender Artikel in der Nähe existiert – aus **Wikipedia/Wikimedia Commons** (frei lizenziert, Quelle wird angezeigt, lokal gespeichert). Für Restaurants o. ä. gibt es meist kein freies Foto: dort „Foto wählen“ (eigenes Bild, lokal).
+Pflichtangabe: „© OpenStreetMap-Mitwirkende“ (steht in der App). Es werden nur Suchbegriffe an Photon/Overpass/Wikipedia gesendet, keine Reisedaten. Bitte die öffentlichen Server nicht übermäßig belasten (Fair Use); bei Bedarf eigene Instanz betreiben.
+
+### Optional: Google Places
+`worker.js` als Cloudflare Worker deployen (`wrangler secret put GOOGLE_PLACES_API_KEY`), URL in Einstellungen eintragen. Dann nutzt die Suche Google. Kosten und Bedingungen (Kartenpflicht, Speicherbegrenzung) beachten.
 
 ## Wetter / Kurse
 Open-Meteo (Geocoding + Vorhersage, ohne Schlüssel, 16 Tage) und frankfurter.app. Letzte Daten bleiben offline mit Zeitstempel. Prüfe die Nutzungsbedingungen von Open-Meteo bei kommerzieller Nutzung.
@@ -36,5 +38,5 @@ Open-Meteo (Geocoding + Vorhersage, ohne Schlüssel, 16 Tage) und frankfurter.ap
 Einstellungen → Backup exportieren (JSON inkl. Dokumente). Wiederherstellung mit Validierung und Bestätigung. iOS kann PWA-Daten löschen – extern sichern.
 
 ## Stand und offene Punkte
-Vorhanden: Reisen (Überschneidungswarnung, Titelbild-Upload lokal), Plan (Zeitkonflikte), Buchungen, Orte (manuell + Places-Suche), Karte (einfache Offline-Punktansicht, keine Kacheln), Dokumente, Aufgaben, Packliste + Vorlagen, Infos, Kosten + Kurs, Wetter + Regenhinweise, globaler Kalender, ICS je Reise, PDF über Druckdialog („Als PDF sichern“), Backup/Restore, Beispieldaten.
-Fehlt: echte Kartenkacheln, Online-Titelbildvorschläge, Erinnerungen/Push, ZIP-Export einzelner Reisen mit Auswahl, Backup-Passwort, Segmente als eigene Plan-Einträge, Timeline mit freien Zeitfenstern, Geräte-Tests (iPhone/iPad). Ungetestet im Browser: bitte auf dem iPhone prüfen.
+Vorhanden: Reisen (Überschneidungswarnung, Titelbild-Upload lokal), Plan (Zeitkonflikte), Buchungen, Orte (manuell + kostenlose Suche + Fotos), Karte (einfache Offline-Punktansicht, keine Kacheln), Dokumente, Aufgaben, Packliste + Vorlagen, Infos, Kosten + Kurs, Wetter + Regenhinweise, globaler Kalender, ICS je Reise, PDF über Druckdialog („Als PDF sichern“), Backup/Restore, Beispieldaten.
+Plan zeigt Tagesgruppen und freie Zeitfenster (Transfers mit Dauer zählen als belegt). Fehlt: echte Kartenkacheln, Online-Titelbildvorschläge, Erinnerungen/Push, ZIP-Export einzelner Reisen mit Auswahl, Backup-Passwort, Segmente als eigene Plan-Einträge, Timeline mit freien Zeitfenstern, Geräte-Tests (iPhone/iPad). Ungetestet im Browser: bitte auf dem iPhone prüfen.
