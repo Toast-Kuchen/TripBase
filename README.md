@@ -21,8 +21,10 @@ Bei Änderungen an Dateien `V` in `sw.js` erhöhen.
 ## Projektstruktur (alle Dateien auf einer Ebene)
 `index.html`, `manifest.webmanifest`, `sw.js` (Offline-Shell; bei Änderungen `V` erhöhen), `app.js` (UI + Fachlogik), `db.js` (IndexedDB, `VERSION`, `MIGRATIONS`), `style.css`, `icon-*.png`, `worker.js` + `wrangler.toml` (Places-Proxy), `.env.example`.
 
-## Datenmodell (Object Stores)
-`trips`, `items`, `bookings` (Segmente als Textliste), `places`, `tasks`, `packing`, `infos`, `docs` (Blobs), `settings` (Wechselkurse, Wetter-Cache, Vorlagen, Proxy-URL, Backup-Zeitpunkt).
+## Datenmodell (Schema v2, Object Stores)
+`trips`, `places` (zentrale Orte & Ideen), `items` (Reiseplan; Felder date/time/endDate/end, optional `placeId`, `bookingId`), `bookings` (Segmente als Array; erzeugen ihre Plan-Einträge automatisch), `notes` (Bezug: item/booking/place oder allgemein), `tasks`, `packing`, `infos`, `docs` (Blobs, optional zu Buchung), `settings`.
+Migration v1→v2 wandelt alte Notizfelder in Notizen um; Buchungen ohne Plan-Einträge werden beim ersten Start nachgezogen.
+Zeiten sind Ortszeiten (keine Zeitzonenrechnung). Das Theme (Auto/Hell/Dunkel) wird pro Gerät gespeichert.
 
 ## Ortssuche (ohne Einrichtung, kostenlos)
 Standardmäßig nutzt die App **Photon** (Namens-/Adresssuche) und **Overpass** (Kategorie-Suche, z. B. „Restaurant in Bangkok“, „Café in Chiang Mai“) mit OpenStreetMap-Daten, ohne Schlüssel und ohne Konto. Fotos kommen – wenn ein passender Artikel in der Nähe existiert – aus **Wikipedia/Wikimedia Commons** (frei lizenziert, Quelle wird angezeigt, lokal gespeichert). Für Restaurants o. ä. gibt es meist kein freies Foto: dort „Foto wählen“ (eigenes Bild, lokal).
@@ -39,4 +41,4 @@ Einstellungen → Backup exportieren (JSON inkl. Dokumente). Wiederherstellung m
 
 ## Stand und offene Punkte
 Vorhanden: Reisen (Überschneidungswarnung, Titelbild-Upload lokal), Plan (Zeitkonflikte), Buchungen, Orte (manuell + kostenlose Suche + Fotos), Karte (einfache Offline-Punktansicht, keine Kacheln), Dokumente, Aufgaben, Packliste + Vorlagen, Infos, Kosten + Kurs, Wetter + Regenhinweise, globaler Kalender, ICS je Reise, PDF über Druckdialog („Als PDF sichern“), Backup/Restore, Beispieldaten.
-Plan zeigt Tagesgruppen und freie Zeitfenster (Transfers mit Dauer zählen als belegt). Fehlt: echte Kartenkacheln, Online-Titelbildvorschläge, Erinnerungen/Push, ZIP-Export einzelner Reisen mit Auswahl, Backup-Passwort, Segmente als eigene Plan-Einträge, Timeline mit freien Zeitfenstern, Geräte-Tests (iPhone/iPad). Ungetestet im Browser: bitte auf dem iPhone prüfen.
+Neu in dieser Version: Ort-zuerst-Ablauf (Suche → Plan/Unterkunft), Buchungen mit Segmenten und Check-in/-out über mehrere Tage, Notizen pro Eintrag + zentrale Notizliste, Titelbild automatisch (Wikimedia Commons, Zielname), feste Reiter-Leiste, Theme in den Einstellungen. Fehlt: echte Kartenkacheln, Online-Titelbildvorschläge, Erinnerungen/Push, ZIP-Export einzelner Reisen mit Auswahl, Backup-Passwort, Segmente als eigene Plan-Einträge, Timeline mit freien Zeitfenstern, Geräte-Tests (iPhone/iPad). Ungetestet im Browser: bitte auf dem iPhone prüfen.
