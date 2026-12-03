@@ -1,7 +1,7 @@
 import*as D from './db.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fd=d=>d?new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'numeric'}):'ohne Datum';
-const fdw=d=>d?new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'}):'Ohne Datum / Ideen';
+const fdw=d=>d?new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'}):'💡 Ideen (ohne Datum)';
 const days=d=>Math.ceil((new Date(d+'T00:00')-new Date().setHours(0,0,0,0))/864e5);
 const p2=n=>String(n).padStart(2,'0');
 const addDays=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return x.getFullYear()+'-'+p2(x.getMonth()+1)+'-'+p2(x.getDate())};
@@ -12,25 +12,26 @@ const dl=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(
 const applyTheme=t=>{if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;try{localStorage.setItem('theme',t)}catch{}};
 applyTheme((()=>{try{return localStorage.getItem('theme')}catch{}})()||'auto');
 const BT=['Flug','Zug','Bus','Mietwagen','Fähre','Transfer','Unterkunft','Restaurantreservierung','Aktivität','Eintrittskarte','Sonstige Buchung'];
-const IT=['Aktivität','Sehenswürdigkeit','Restaurant','Transfer','Flug','Zug','Bus','Mietwagen','Fähre','Unterkunft','Idee','Sonstiges'];
+const IT=['Aktivität','Restaurant','Transfer','Flug','Zug','Bus','Mietwagen','Fähre','Unterkunft','Idee','Sonstiges'];
 const SEG=['Flug','Zug','Bus','Fähre','Transfer'];
 const rows=(s,id)=>D.byTrip(s,id);
 let T=null;const fab='<button class="pri fab" data-fab>+</button>';
 const card=(k,id,title,sub,pre='')=>`<div class="card row" data-k="${k}" data-id="${id}">${pre}<div><b>${title}</b><div class="mut">${sub}</div></div></div>`;
 const placeOpts=pl=>[['','— kein Ort —'],...pl.map(p=>[p.id,p.title]),['__s','＋ Ort suchen / anlegen …']];
-const cost=(b,rates)=>b.price==null?'':`${b.price.toLocaleString('de-DE')} ${esc(b.cur||'EUR')}`+((b.cur&&b.cur!=='EUR'&&rates?.[b.cur])?` (ca. ${(b.price*rates[b.cur]).toFixed(0)} EUR)`:'');
+const cost=(b,rates)=>{const k=(b.cur||'EUR').toUpperCase();return b.price==null?'':`${b.price.toLocaleString('de-DE')} ${esc(k)}`+((k!=='EUR'&&rates?.[k])?` (ca. ${(b.price*rates[k]).toFixed(0)} EUR)`:'')};
 const tlabel=i=>`${fd(i.date)} ${i.time||''}`+(i.endDate&&i.endDate!==i.date?` → ${fd(i.endDate)} ${i.end||''}`:i.end?'–'+i.end:'')+(i.dur?` · ${i.dur} Min.`:'');
 const bdate=b=>b.date||b.segs?.[0]?.date||'';
 const guessType=p=>{const c=(p.cat||'').toLowerCase();return/restaurant|café|cafe|bar|essen/.test(c)?'Restaurant':/hotel|unterkunft/.test(c)?'Unterkunft':'Aktivität'};
 const closeThen=(d,fn)=>{d.onclose=()=>{d.onclose=null;fn()};d.close()};
 // ---------- Formular ----------
-const segHtml=s=>`<div class="seg card"><div class="fg"><label>Von<input name="sf" value="${esc(s.from||'')}"></label><label>Nach<input name="sto" value="${esc(s.to||'')}"></label></div><div class="fg"><label>Abflug/Abfahrt am<input type="date" name="sd" value="${s.date||''}"></label><label>Uhrzeit<input type="time" name="sz" value="${s.time||''}"></label></div><div class="fg"><label>Ankunft am<input type="date" name="se" value="${s.endDate||''}"></label><label>Uhrzeit<input type="time" name="sy" value="${s.end||''}"></label></div><label>Nummer (z. B. Flugnummer)<input name="sn" value="${esc(s.nr||'')}"></label><button type="button" data-rm>Segment entfernen</button></div>`;
-function form(title,fields,v={},el='#dlg'){return new Promise(res=>{const d=$(el),fl=fields.filter(Boolean);
+let SR=null;const rg=()=>SR?` min="${SR.start}" max="${SR.end}"`:'';
+const segHtml=s=>`<div class="seg card"><div class="fg"><label>Von<input name="sf" value="${esc(s.from||'')}"></label><label>Nach<input name="sto" value="${esc(s.to||'')}"></label></div><div class="fg"><label>Abflug/Abfahrt am<input type="date" name="sd"${rg()} value="${s.date||''}"></label><label>Uhrzeit<input type="time" name="sz" value="${s.time||''}"></label></div><div class="fg"><label>Ankunft am<input type="date" name="se"${rg()} value="${s.endDate||''}"></label><label>Uhrzeit<input type="time" name="sy" value="${s.end||''}"></label></div><label>Nummer (z. B. Flugnummer)<input name="sn" value="${esc(s.nr||'')}"></label><button type="button" data-rm>Segment entfernen</button></div>`;
+function form(title,fields,v={},el='#dlg'){return new Promise(res=>{const d=$(el),fl=fields.filter(Boolean);SR=v.__t||null;
  const fh=f=>{const x=v[f.k]??'',n=`name="${f.k}"${f.r?' required':''}`;
   if(f.t==='segs'){const sg=v.segs?.length?v.segs:[{date:v.__d}];return`<div id="segs">${sg.map(segHtml).join('')}</div><button type="button" id="sa">+ Segment hinzufügen</button>`}
   const inp=f.t==='select'?`<select ${n}>${f.o.map(o=>{const[a,b]=Array.isArray(o)?o:[o,o];return`<option value="${esc(a)}"${a===x?' selected':''}>${esc(b)}</option>`}).join('')}</select>`
    :f.t==='textarea'?`<textarea ${n} rows="3">${esc(x)}</textarea>`:f.t==='checkbox'?`<input type="checkbox" ${n}${x?' checked':''}>`
-   :`<input ${n} type="${f.t||'text'}"${f.t==='number'?' step="any"':''} value="${esc(x)}">`;
+   :(()=>{const i=`<input ${n} type="${f.t||'text'}"${f.t==='number'?' step="any"':''}${f.t==='date'&&v.__t?` min="${v.__t.start}" max="${v.__t.end}"`:''} value="${esc(x)}">`;return(f.t==='date'||f.t==='time')&&!f.r?`<span class="dw">${i}<button type="button" data-clr="${f.k}" aria-label="Leeren">✕</button></span>`:i})();
   return f.t==='checkbox'?`<label class="chk">${inp} ${esc(f.l)}</label>`:`<label>${esc(f.l)}${inp}</label>`};
  let out='',op=false;for(const f of fl){if(f.h&&!op){out+='<div class="fg">';op=true}if(!f.h&&op){out+='</div>';op=false}out+=fh(f)}if(op)out+='</div>';
  d.innerHTML=`<form method="dialog"><button value="ok" hidden></button><h2>${esc(title)}</h2>${out}<div class="row"><button value="no" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div></form>`;
@@ -41,8 +42,11 @@ function form(title,fields,v={},el='#dlg'){return new Promise(res=>{const d=$(el
  d.returnValue='';d.showModal();
  const q=n=>d.querySelector(`[name=${n}]`),a=q('date'),b=q('endDate'),s0=q('start'),e0=q('end'),fill=t=>{const ti=q('title');if(ti&&!ti.value)ti.value=t};
  if(s0&&e0)s0.onchange=()=>{e0.min=s0.value;if(!e0.value||e0.value<s0.value)e0.value=s0.value};
- if(a&&b){b.min=a.value;a.onchange=()=>{b.min=a.value;if(!b.value||b.value<a.value)b.value=a.value}}
+ if(a&&b){const lo=()=>a.value||v.__t?.start||'';b.min=lo();a.onchange=()=>{b.min=lo();if(b.value&&a.value&&b.value<a.value)b.value=a.value}}
  const ps=q('placeId');if(ps)ps.onchange=async()=>{if(ps.value==='__s'){const p=await searchPlace(v.__t);if(p){ps.insertBefore(new Option(p.title,p.id),ps.lastElementChild);ps.value=p.id;fill(p.title)}else ps.value=v.placeId||''}else if(ps.value)fill(ps.selectedOptions[0].text)};
+ const fm=d.querySelector('form');fm.onclick=e=>{const k=e.target.dataset?.clr;if(k){const i=q(k);i.value='';i.dispatchEvent(new Event('change'))}};
+ fm.addEventListener('submit',e=>{const T0=v.__t;if(!T0||e.submitter?.value==='no')return;const bad=[...d.querySelectorAll('input[type=date]')].find(i=>i.value&&(i.value<T0.start||i.value>T0.end));if(bad){e.preventDefault();alert('Das Datum liegt außerhalb der Reise ('+fd(T0.start)+' – '+fd(T0.end)+').')}});
+ const ty=q('type');if(ty&&v.__t&&ty.tagName==='SELECT')ty.onchange=()=>{if(ty.value==='Idee')['date','time','endDate','end'].forEach(n=>{const e=q(n);if(e)e.value=''})};
  const sa=d.querySelector('#sa');if(sa){const box=d.querySelector('#segs');sa.onclick=()=>{const L=[...box.querySelectorAll('.seg')].pop();box.insertAdjacentHTML('beforeend',segHtml({date:L?(L.querySelector('[name=se]').value||L.querySelector('[name=sd]').value):v.__d,from:L?.querySelector('[name=sto]').value}))};box.onclick=e=>{if(e.target.dataset.rm!=null)e.target.closest('.seg').remove()}}
 })}
 const pick=(title,opts)=>new Promise(res=>{const d=$('#dlg2');let r=null;d.innerHTML=`<h2>${esc(title)}</h2>`+opts.map((o,i)=>`<button data-i="${i}" class="opt">${esc(o)}</button>`).join('')+'<button class="opt">Abbrechen</button>';
@@ -56,8 +60,13 @@ async function freeSearch(q,area){let m=q.match(/^(.+?)\s+(?:in|bei|near)\s+(.+)
  if(c){const g=await geoc(m[2]);if(!g)return[];
   const o=await(await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(`[out:json][timeout:20];nwr["${c[0]}"="${c[1]}"]["name"](around:6000,${g.lat},${g.lon});out center 15;`)})).json();
   return o.elements.map(e=>{const t=e.tags;return{placeId:`osm:${e.type}/${e.id}`,name:t.name,address:[t['addr:street']&&t['addr:street']+' '+(t['addr:housenumber']||''),t['addr:city']].filter(Boolean).join(', '),lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,website:t.website||t['contact:website'],phone:t.phone||t['contact:phone'],category:m[1],hours:t.opening_hours}})}
- const fs=(await(await fetch('https://photon.komoot.io/api/?limit=8&lang=de&q='+encodeURIComponent(q)+(bias?`&lat=${bias.lat}&lon=${bias.lon}`:''))).json()).features||[];
- return fs.map(f=>{const p=f.properties;return{placeId:`osm:${p.osm_type}${p.osm_id}`,name:p.name||p.street||q,address:[p.street&&p.street+' '+(p.housenumber||''),p.postcode,p.city||p.state,p.country].filter(Boolean).join(', '),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],category:p.osm_value}})}
+ const km=(a,b)=>{const r=x=>x*Math.PI/180,h=Math.sin(r(b.lat-a.lat)/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(r(b.lon-a.lon)/2)**2;return 12742*Math.asin(Math.sqrt(h))};
+ const mp=f=>{const p=f.properties;return{placeId:`osm:${p.osm_type}${p.osm_id}`,name:p.name||p.street||q,address:[p.street&&p.street+' '+(p.housenumber||''),p.postcode,p.city||p.state,p.country].filter(Boolean).join(', '),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],category:p.osm_value}};
+ const ph=async t=>((await(await fetch('https://photon.komoot.io/api/?limit=15&lang=de&q='+encodeURIComponent(t)+(bias?`&lat=${bias.lat}&lon=${bias.lon}`:''))).json()).features||[]).map(mp);
+ let r=await ph(area?q+' '+area:q);if(bias)r=r.filter(x=>km(bias,x)<60);
+ if(bias&&r.length<3){try{const re=q.replace(/[^\p{L}\p{N} ]/gu,' ').trim().split(/\s+/).join('.*');if(re){const o=await(await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(`[out:json][timeout:20];nwr["name"~"${re}",i](around:25000,${bias.lat},${bias.lon});out center 15;`)})).json();
+  for(const e of o.elements){const t=e.tags,x={placeId:`osm:${e.type[0].toUpperCase()}${e.id}`,name:t.name,address:[t['addr:street']&&t['addr:street']+' '+(t['addr:housenumber']||''),t['addr:city']].filter(Boolean).join(', '),lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,website:t.website,phone:t.phone,hours:t.opening_hours,category:t.tourism||t.amenity||t.shop};if(x.lat!=null&&!r.some(y=>y.placeId===x.placeId))r.push(x)}}}catch{}}
+ return r}
 async function wikiPhoto(p){if(!navigator.onLine||p.lat==null||p.img)return;try{const j=await(await fetch(`https://de.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${p.lat}%7C${p.lon}&ggsradius=600&ggslimit=10&prop=pageimages%7Cinfo&inprop=url&piprop=thumbnail&pithumbsize=600&format=json&origin=*`)).json();
  const w=p.title.toLowerCase().split(/\W+/).filter(x=>x.length>3),pg=Object.values(j.query?.pages||{}).find(x=>x.thumbnail&&w.some(k=>x.title.toLowerCase().includes(k)));
  if(!pg)return;const cur=await D.get('places',p.id);if(!cur||cur.img)return;cur.img=await rd(await(await fetch(pg.thumbnail.source)).blob());cur.imgSrc=pg.fullurl;await D.put('places',cur)}catch{}}
@@ -110,7 +119,7 @@ async function planTab(c,t){const it=await rows('items',t.id),pls=await rows('pl
   const pt=pn(i.placeId)||i.place;return hd+gap+card('item',i.id,esc(i.title),`${rlabel(r)} · ${esc(i.type||'')}${pt&&pt!==i.title?' · '+esc(pt):''}${r.k==='s'&&ov.has(i.id)?' <span class="warn">⚠ Überschneidung</span>':''}${i.bookingId?' · 🔗':''}`)}).join('');
  c.innerHTML=(h||'<p class="mut">Noch nichts geplant. Tippe auf +: Ort suchen, einplanen, fertig.</p>')+fab}
 async function itemForm(t,r={},place){const pls=await rows('places',t.id),nw=!r.id;
- const base=nw?{tripId:t.id,date:t.start,type:place?guessType(place):'Aktivität',placeId:place?.id,title:place?.title,...r}:r;
+ const base=nw?{tripId:t.id,date:t.start,type:place?guessType(place):'Aktivität',placeId:place?.id,title:place?.title,...r}:{...r,type:r.type==='Sehenswürdigkeit'?'Aktivität':r.type};
  const o=await form(nw?'Neuer Plan-Eintrag':'Eintrag bearbeiten',[{k:'placeId',l:'Ort (optional)',t:'select',o:placeOpts(pls)},{k:'title',l:'Titel',r:1},{k:'type',l:'Art',t:'select',o:IT},{k:'date',l:'Datum',t:'date',h:1},{k:'time',l:'Beginn',t:'time',h:1},{k:'endDate',l:'Ende am',t:'date',h:1},{k:'end',l:'Ende um',t:'time',h:1},{k:'dur',l:'Dauer in Min. (z. B. für Transfers)',t:'number'}],{...base,__t:t});
  if(o)await D.put('items',o)}
 // ---------- Buchungen ----------
@@ -123,7 +132,7 @@ async function bookingForm(t,type,b={}){const pls=await rows('places',t.id),sg=S
   ...(sg?[{k:'segs',t:'segs'}]:[{k:'date',l:ac?'Check-in':mc?'Abholung am':'Datum',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},...(ac||mc?[{k:'endDate',l:ac?'Check-out':'Rückgabe am',t:'date',h:1},{k:'end',l:'Uhrzeit',t:'time',h:1}]:[])]),
   {k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungsnummer'},{k:'status',l:'Status',t:'select',o:['bestätigt','offen','storniert']},{k:'price',l:'Preis',t:'number',h:1},{k:'cur',l:'Währung',h:1},{k:'paid',l:'bezahlt',t:'checkbox'}];
  const base={tripId:t.id,type,status:'bestätigt',cur:'EUR',...(!sg&&{date:t.start}),...b,segs:Array.isArray(b.segs)?b.segs:[]};
- const o=await form((b.id?'Buchung bearbeiten: ':'Neue Buchung: ')+type,f,{...base,__t:t,__d:t.start});if(!o)return;
+ const o=await form((b.id?'Buchung bearbeiten: ':'Neue Buchung: ')+type,f,{...base,__t:t,__d:t.start});if(!o)return;o.cur=(o.cur||'EUR').trim().toUpperCase();
  if(sg&&!o.title)o.title=o.segs.length?`${type}: ${o.segs[0].from||'?'} → ${o.segs.at(-1).to||'?'}`:type;
  await genItems(await D.put('bookings',o))}
 // ---------- Detailblatt ----------
@@ -187,8 +196,8 @@ async function tcClick(e){const c=e.target.closest('[data-c]');if(c){const[s,i]=
  if(e.target.closest('[data-fab]'))return add();const nd=e.target.closest('[data-nd]');if(nd){if(confirm('Notiz löschen?')){await D.del('notes',nd.dataset.nd);route()}return}
  const k=e.target.closest('[data-k]');if(!k||e.target.closest('a'))return;if(k.dataset.k==='note')return edit('note',await D.get('notes',k.dataset.id),T);sheet(k.dataset.k,k.dataset.id)}
 async function add(){const t=T,tab=$('#app').dataset.tab;
- if(tab==='items'){const i=await pick('Zum Plan hinzufügen',['Ort suchen und einplanen','Aus gespeicherten Orten','Eintrag ohne Ort']);
-  if(i===0){const p=await searchPlace(t);if(p)await itemForm(t,{},p)}else if(i===1){const pl=await rows('places',t.id);if(!pl.length)return toast('Noch keine Orte gespeichert.');const j=await pick('Ort wählen',pl.map(p=>p.title));if(j!=null)await itemForm(t,{},pl[j])}else if(i===2)await itemForm(t)}
+ if(tab==='items'){const i=await pick('Zum Plan hinzufügen',['Ort suchen und einplanen','Aus gespeicherten Orten','Eintrag ohne Ort','Idee ohne Datum notieren']);
+  if(i===0){const p=await searchPlace(t);if(p)await itemForm(t,{},p)}else if(i===1){const pl=await rows('places',t.id);if(!pl.length)return toast('Noch keine Orte gespeichert.');const j=await pick('Ort wählen',pl.map(p=>p.title));if(j!=null)await itemForm(t,{},pl[j])}else if(i===2)await itemForm(t);else if(i===3)await itemForm(t,{type:'Idee',date:''})}
  else if(tab==='places'){const p=await searchPlace(t);if(p){route();return sheet('place',p.id)}}
  else if(tab==='bookings'){const i=await pick('Art der Buchung',BT);if(i!=null)await bookingForm(t,BT[i])}
  else if(tab==='tasks')await taskForm(t);
@@ -206,18 +215,20 @@ async function ovTab(c,t){const[it,tk,bk]=await Promise.all(['items','tasks','bo
  `<div class="card"><b>Nächste Termine</b>${nx.map(r=>`<div>${fd(r.d)} ${esc(rlabel(r))} – ${esc(r.i.title)}</div>`).join('')||'<div class="mut">Keine anstehenden Termine.</div>'}</div>
  <div class="card">Offene Aufgaben: <b>${tk.filter(x=>!x.done).length}</b> · Buchungen: <b>${bk.length}</b> (offen: ${bk.filter(b=>b.status==='offen').length})</div>${ov.size?`<div class="card warn">⚠ ${ov.size} Plan-Einträge überschneiden sich zeitlich.</div>`:''}
  ${t.stations?.length?`<div class="card">Stationen: ${t.stations.map(esc).join(' → ')}</div>`:''}<div id="wx" class="card"></div>
- <div class="row w"><button id="cv">Titelbild</button><button id="pr">PDF</button><button id="ics">ICS</button><button id="et">Bearbeiten</button><button id="ar">${t.arch?'Reaktivieren':'Archivieren'}</button><button class="dng" id="dt">Löschen</button></div>`;
- weather(t,it,false);$('#cv').onclick=()=>coverPicker(t);$('#pr').onclick=()=>printPlan(t);$('#ics').onclick=()=>ics(t,it);
+ <div class="row w"><button id="cv">Titelbild</button><button id="pr">PDF</button><button id="pr2">PDF + Infos</button><button id="ics">ICS</button><button id="et">Bearbeiten</button><button id="ar">${t.arch?'Reaktivieren':'Archivieren'}</button><button class="dng" id="dt">Löschen</button></div>`;
+ weather(t,it,false);$('#cv').onclick=()=>coverPicker(t);$('#pr').onclick=()=>pdfPlan(t,false);$('#pr2').onclick=()=>pdfPlan(t,true);$('#ics').onclick=()=>ics(t,it);
  $('#et').onclick=async()=>{const o=await form('Reise bearbeiten',TF,{...t,stations:(t.stations||[]).join(', ')});if(o)await saveTrip(parseSt(o))};
  $('#ar').onclick=async()=>{t.arch=!t.arch;await D.put('trips',t);route()};
  $('#dt').onclick=async()=>{if(!confirm('Reise samt aller Inhalte löschen?'))return;for(const s of D.STORES.filter(s=>!['trips','settings'].includes(s)))for(const r of await rows(s,t.id))await D.del(s,r.id);await D.del('trips',t.id);location.hash='#/'}}
 async function placesTab(c,t){const pl=(await rows('places',t.id)).sort((a,b)=>a.title.localeCompare(b.title));backfill(pl);
  c.innerHTML=`<h2>Orte & Ideen</h2><p class="mut">Ort einmal suchen – dann als Aktivität einplanen, als Unterkunft buchen und auf der Karte sehen.</p>`+(pl.map(p=>card('place',p.id,esc(p.title),esc([p.cat,p.address].filter(Boolean).join(' · ')||'—')+(p.lat==null?' · <span class="warn">ohne Position</span>':''),p.img?`<img class="th" src="${p.img}" alt="">`:'')).join('')||'<p class="mut">Noch keine Orte. Tippe auf +, um zu suchen.</p>')+fab}
-async function mapTab(c,t){const all=await rows('places',t.id),pl=all.filter(p=>p.lat!=null&&p.lon!=null);backfill(all);let h='<h2>Karte</h2>';
- if(!pl.length)h+='<p class="mut">Orte erscheinen hier, sobald sie eine Position haben. Die Übersicht funktioniert offline; Kartenkacheln sind eine spätere Erweiterung.</p>';
- else{const la=pl.map(p=>p.lat),lo=pl.map(p=>p.lon),k0=Math.cos(la[0]*Math.PI/180),x0=Math.min(...lo),y1=Math.max(...la),dx=(Math.max(...lo)-x0)*k0||1,dy=(y1-Math.min(...la))||1,k=Math.min(280/dx,200/dy);
-  h+=`<svg class="map" viewBox="0 0 340 250">${pl.map(p=>{const x=30+(p.lon-x0)*k0*k,y=25+(y1-p.lat)*k;return`<circle cx="${x}" cy="${y}" r="5" fill="#0f7b8a"/><text x="${x+7}" y="${y+3}">${esc(p.title)}</text>`}).join('')}</svg>`+pl.map(p=>card('place',p.id,esc(p.title),`<a href="https://maps.apple.com/?ll=${p.lat},${p.lon}&q=${encodeURIComponent(p.title)}" target="_blank">In Karten öffnen</a>`)).join('')}
- if(all.length>pl.length)h+=`<p class="mut">${all.length-pl.length} Orte ohne Position.</p>`;c.innerHTML=h}
+async function mapTab(c,t){const all=await rows('places',t.id),pl=all.filter(p=>p.lat!=null&&p.lon!=null);backfill(all);const h='<h2>Karte</h2>';
+ if(!pl.length){c.innerHTML=h+'<p class="mut">Orte erscheinen hier, sobald sie eine Position haben.</p>';return}
+ const W=Math.min(c.clientWidth||340,720),H=340,mx=(lo,z)=>(lo+180)/360*2**z*256,my=(la,z)=>{const s=Math.sin(la*Math.PI/180);return(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*2**z*256},la=pl.map(p=>p.lat),lo=pl.map(p=>p.lon);let z=16;
+ while(z>2){const w=mx(Math.max(...lo),z)-mx(Math.min(...lo),z),hh=my(Math.min(...la),z)-my(Math.max(...la),z);if(w<=W-70&&hh<=H-70)break;z--}
+ if(pl.length===1)z=Math.min(z,14);const n=2**z,ox=(mx(Math.max(...lo),z)+mx(Math.min(...lo),z))/2-W/2,oy=(my(Math.min(...la),z)+my(Math.max(...la),z))/2-H/2;let tl='';
+ for(let ty=Math.floor(oy/256);ty<=Math.floor((oy+H)/256);ty++)for(let tx=Math.floor(ox/256);tx<=Math.floor((ox+W)/256);tx++)if(ty>=0&&ty<n)tl+=`<img class="tile" alt="" onerror="this.style.display='none'" src="https://tile.openstreetmap.org/${z}/${((tx%n)+n)%n}/${ty}.png" style="left:${tx*256-ox}px;top:${ty*256-oy}px">`;
+ c.innerHTML=h+`<div class="mapbox" style="height:${H}px">${tl}${pl.map(p=>`<div class="pin" data-k="place" data-id="${p.id}" style="left:${mx(p.lon,z)-ox}px;top:${my(p.lat,z)-oy}px"></div>`).join('')}<div class="attr">© OpenStreetMap-Mitwirkende</div></div><p class="mut">Pin antippen für Details. Ohne Internet bleiben die Pins sichtbar, die Kartenkacheln fehlen.</p>`+pl.map(p=>card('place',p.id,esc(p.title),esc([p.cat,p.address].filter(Boolean).join(' · ')))).join('')+(all.length>pl.length?`<p class="mut">${all.length-pl.length} Orte ohne Position.</p>`:'')}
 async function bookTab(c,t){const rates=(await D.get('settings','rates'))?.v,bk=(await rows('bookings',t.id)).sort((a,b)=>bdate(a).localeCompare(bdate(b)));
  c.innerHTML='<h2>Buchungen</h2>'+(bk.map(b=>card('booking',b.id,esc(b.title),`${esc(b.type)} · ${esc(b.status)} · ${fd(bdate(b))}${b.endDate&&b.endDate!==b.date?' → '+fd(b.endDate):''} ${cost(b,rates)}${b.paid?' ✓':''}`)).join('')||'<p class="mut">Noch keine Buchungen. Tippe auf +.</p>')+fab}
 async function moreTab(c,t){const[tk,nt]=await Promise.all(['tasks','notes'].map(s=>rows(s,t.id)));const n={tasks:` (${tk.filter(x=>!x.done).length} offen)`,notes:` (${nt.length})`};
@@ -234,29 +245,45 @@ async function infosTab(c,t){const l=(await rows('infos',t.id)).sort((a,b)=>(b.f
 async function notesTab(c,t){const[nt,it,bk,pl]=await Promise.all(['notes','items','bookings','places'].map(s=>rows(s,t.id))),M={item:it,booking:bk,place:pl},K={item:'Plan',booking:'Buchung',place:'Ort'};
  c.innerHTML=back(t)+'<h2>Notizen</h2>'+(nt.sort((a,b)=>b.created-a.created).map(n=>{const r=n.refType&&M[n.refType]?.find(x=>x.id===n.refId);return`<div class="card" data-k="note" data-id="${n.id}"><div style="white-space:pre-wrap">${esc(n.text)}</div><div class="row mut"><span>${r?`<a href="#" onclick="event.preventDefault();event.stopPropagation();window.__open('${n.refType}','${n.refId}')">${K[n.refType]}: ${esc(r.title)}</a>`:'Allgemein'}</span><button data-nd="${n.id}">✕</button></div></div>`}).join('')||'<p class="mut">Noch keine Notizen. Notizen zu Aktivitäten, Buchungen und Orten erscheinen hier automatisch.</p>')+fab}
 window.__open=(k,i)=>sheet(k,i);
-async function costTab(c,t){const rates=(await D.get('settings','rates'))?.v,bk=(await rows('bookings',t.id)).filter(b=>b.price!=null&&b.status!=='storniert'),by={},ty={};bk.forEach(b=>{const k=b.cur||'EUR';by[k]=(by[k]||0)+b.price;ty[b.type]=(ty[b.type]||[]).concat(cost(b,rates))});
+async function fetchRate(c){for(const u of[`https://api.frankfurter.dev/v1/latest?base=${c}&symbols=EUR`,`https://api.frankfurter.app/latest?from=${c}&to=EUR`,`https://open.er-api.com/v6/latest/${c}`]){try{const j=await(await fetch(u)).json(),r=j.rates?.EUR;if(typeof r==='number')return r}catch{}}return null}
+async function refreshRates(cs,force){const cur=(await D.get('settings','rates'))?.v||{},out={ch:false,fail:[]};if(!navigator.onLine)return out;const old=!cur.at||Date.now()-cur.at>6*36e5;
+ for(const c of cs.filter(c=>c&&c!=='EUR'&&(force||old||!cur[c]))){const r=await fetchRate(c);if(r){cur[c]=r;out.ch=true}else out.fail.push(c)}
+ if(out.ch){cur.at=Date.now();await D.put('settings',{id:'rates',v:cur})}return out}
+async function costTab(c,t){const rates=(await D.get('settings','rates'))?.v,bk=(await rows('bookings',t.id)).filter(b=>b.price!=null&&b.status!=='storniert'),by={},ty={};bk.forEach(b=>{const k=(b.cur||'EUR').toUpperCase();by[k]=(by[k]||0)+b.price;ty[b.type]=(ty[b.type]||[]).concat(cost(b,rates))});
  const eur=Object.entries(by).reduce((s,[k,v])=>s+(k==='EUR'?v:rates?.[k]?v*rates[k]:NaN),0);
- c.innerHTML=back(t)+'<h2>Kosten</h2>'+(Object.entries(by).map(([k,v])=>`<div class="card row"><span>${k}</span><b>${v.toLocaleString('de-DE')} ${k}</b></div>`).join('')||'<p class="mut">Noch keine Preise bei Buchungen.</p>')+`<div class="card">Gesamt in EUR: <b>${isNaN(eur)?'Kurs fehlt – bitte aktualisieren':'ca. '+eur.toFixed(0)+' EUR'}</b><div class="mut">Bezahlt: ${bk.filter(b=>b.paid).length} von ${bk.length} Buchungen · Kurse: ${rates?new Date(rates.at).toLocaleString('de-DE'):'nie geladen'}</div></div>`+Object.entries(ty).map(([k,v])=>`<div class="card"><b>${esc(k)}</b><div class="mut">${v.join(' · ')}</div></div>`).join('')+'<button id="rt">Wechselkurse online aktualisieren</button>';
- $('#rt').onclick=async()=>{try{const r={at:Date.now()};for(const k of Object.keys(by).filter(k=>k!=='EUR')){const j=await(await fetch(`https://api.frankfurter.app/latest?from=${k}&to=EUR`)).json();r[k]=j.rates.EUR}await D.put('settings',{id:'rates',v:{...rates,...r}});route()}catch{toast('Offline: letzter Kurs bleibt erhalten.')}}}
-const WC=c=>c<=3?'sonnig/wolkig':c<=48?'Nebel':c<=67?'Regen':c<=77?'Schnee':c<=82?'Schauer':'Gewitter';
-async function weather(t,it,force){const key='wx:'+t.id,el=$('#wx');let c=(await D.get('settings',key))?.v;
- if(force){try{const out=[];for(const s of t.stations?.length?t.stations:[t.dest]){const g=(await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name='+encodeURIComponent(s))).json()).results?.[0];if(!g)continue;
-  const w=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${g.latitude}&longitude=${g.longitude}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weathercode&timezone=auto&forecast_days=16`)).json();out.push({s,d:w.daily})}
-  c={at:Date.now(),out};await D.put('settings',{id:key,v:c})}catch{toast('Offline: gespeicherte Wetterdaten bleiben erhalten.')}}
- let body='<div class="mut">Noch keine Wetterdaten. Bitte online aktualisieren.</div>',warn='';
- if(c?.out?.length){body=c.out.map(o=>{let ix=o.d.time.map((d,i)=>i).filter(i=>o.d.time[i]>=t.start&&o.d.time[i]<=t.end),note='';if(!ix.length){ix=[0,1,2];note=' <span class="mut">(Reise außerhalb des 16-Tage-Vorhersagefensters, zeige die nächsten Tage)</span>'}
-  ix.slice(0,4).forEach(i=>{if(o.d.precipitation_probability_max[i]>=70)it.filter(a=>a.date===o.d.time[i]&&/Aktivität|Sehenswürdigkeit/.test(a.type)).forEach(a=>warn+=`<div class="warn">⚠ ${fd(a.date)}: Regen wahrscheinlich – ${esc(a.title)}</div>`)});
-  return `<div><b>${esc(o.s)}</b>${note}${ix.slice(0,4).map(i=>`<div class="mut">${fd(o.d.time[i])}: ${Math.round(o.d.temperature_2m_min[i])}–${Math.round(o.d.temperature_2m_max[i])} °C, ${WC(o.d.weathercode[i])}, ${o.d.precipitation_probability_max[i]??'?'} % Regen</div>`).join('')}</div>`}).join('')+warn+`<div class="mut">Stand: ${new Date(c.at).toLocaleString('de-DE')}${navigator.onLine?'':' (offline, nicht aktuell)'}</div>`}
- el.innerHTML='<b>Wetter</b>'+body+'<button id="wxr">Wetter aktualisieren</button>';$('#wxr').onclick=()=>weather(t,it,true)}
-
+ c.innerHTML=back(t)+'<h2>Kosten</h2>'+(Object.entries(by).map(([k,v])=>`<div class="card row"><span>${k}</span><b>${v.toLocaleString('de-DE')} ${k}</b></div>`).join('')||'<p class="mut">Noch keine Preise bei Buchungen.</p>')+`<div class="card">Gesamt in EUR: <b>${isNaN(eur)?'Kurs wird geladen …':'ca. '+eur.toFixed(0)+' EUR'}</b><div class="mut">Bezahlt: ${bk.filter(b=>b.paid).length} von ${bk.length} Buchungen · Kurse: ${rates?.at?new Date(rates.at).toLocaleString('de-DE'):'noch nicht geladen'}</div><div class="warn" id="rf"></div></div>`+Object.entries(ty).map(([k,v])=>`<div class="card"><b>${esc(k)}</b><div class="mut">${v.join(' · ')}</div></div>`).join('')+'<button id="rt">Kurse jetzt aktualisieren</button>';
+ const run=async f=>{const r=await refreshRates(Object.keys(by),f);if(r.ch)route();else if(r.fail.length)$('#rf').textContent='Kurs nicht abrufbar für: '+r.fail.join(', ')+(navigator.onLine?'':' (offline)');else if(f)toast('Kurse sind aktuell.')};
+ $('#rt').onclick=()=>run(true);run(false)}
+const WI=c=>c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c<=48?'🌫️':c<=67?'🌧️':c<=77?'🌨️':c<=82?'🌦️':'⛈️';
+async function weather(t,it,force){const key='wx:'+t.id,el=$('#wx');let c=(await D.get('settings',key))?.v;const seen=new Set,st=(t.stations?.length?t.stations:[t.dest]).map(s=>s.trim()).filter(s=>s&&!seen.has(s.toLowerCase())&&seen.add(s.toLowerCase()));
+ const draw=()=>{let body='<span class="mut">Lade Wetter …</span>',warn='',out='';
+  if(c?.out?.length){body=c.out.map(o=>{let ix=o.d.time.map((d,i)=>i).filter(i=>o.d.time[i]>=t.start&&o.d.time[i]<=t.end);if(!ix.length){ix=[0,1,2,3,4];out='1'}
+   ix.slice(0,7).forEach(i=>{if(o.d.precipitation_probability_max[i]>=70)it.filter(a=>a.date===o.d.time[i]&&/Aktivität|Sehenswürdigkeit/.test(a.type)).forEach(a=>warn+=`<div class="warn">⚠ ${fd(a.date)}: Regen wahrscheinlich – ${esc(a.title)}</div>`)});
+   return`<div><b>${esc(o.s)}</b></div><div class="wd">${ix.slice(0,7).map(i=>`<div class="wt"><div class="mut">${new Date(o.d.time[i]+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric'})}</div><div class="wi">${WI(o.d.weathercode[i])}</div><div>${Math.round(o.d.temperature_2m_max[i])}°<span class="mut"> ${Math.round(o.d.temperature_2m_min[i])}°</span></div><div class="mut">💧${o.d.precipitation_probability_max[i]??'?'}%</div></div>`).join('')}</div>`}).join('')+warn+`<div class="mut" style="font-size:.8rem">${out?'Reise außerhalb der 16-Tage-Vorhersage – zeige die nächsten Tage. ':''}Stand: ${new Date(c.at).toLocaleString('de-DE')}${navigator.onLine?'':' (offline, nicht aktuell)'}</div>`}
+  el.innerHTML=`<div class="row"><b>Wetter</b><button id="wxr" class="ib" aria-label="Aktualisieren">↻</button></div>`+body;$('#wxr').onclick=()=>weather(t,it,true)};
+ draw();
+ if(navigator.onLine&&(force||!c||Date.now()-c.at>18e5||c.out.length!==st.length||st.some((s,i)=>c.out[i]?.s!==s))){try{const out=[];for(const s of st){let g=c?.out?.find(o=>o.s===s)?.g;if(!g){const r=(await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name='+encodeURIComponent(s))).json()).results?.[0];if(!r)continue;g={latitude:r.latitude,longitude:r.longitude}}
+  const w=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${g.latitude}&longitude=${g.longitude}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weathercode&timezone=auto&forecast_days=16`)).json();out.push({s,g,d:w.daily})}
+  c={at:Date.now(),out};await D.put('settings',{id:key,v:c});draw()}catch{if(force)toast('Wetter nur online abrufbar.')}}}
 function ics(t,items){const z=s=>s.replace(/[-:]/g,''),e=s=>String(s||'').replace(/[,;\\]/g,' '),L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Reiseplaner//DE'];
  items.filter(i=>i.date).forEach(i=>{L.push('BEGIN:VEVENT','UID:'+i.id+'@reiseplaner','DTSTAMP:'+z(new Date().toISOString().slice(0,19))+'Z');
   if(i.time)L.push('DTSTART:'+z(i.date+'T'+i.time+':00'),'DTEND:'+z((i.endDate||i.date)+'T'+(i.end||i.time)+':00'));else L.push('DTSTART;VALUE=DATE:'+z(i.date),'DTEND;VALUE=DATE:'+z(addDays(i.endDate||i.date,1)));
   L.push('SUMMARY:'+e(i.title),'END:VEVENT')});L.push('END:VCALENDAR');dl(new Blob([L.join('\r\n')],{type:'text/calendar'}),t.name+'.ics')}
-async function printPlan(t){const[it,bk,inf]=await Promise.all(['items','bookings','infos'].map(s=>rows(s,t.id))),wi=confirm('Wichtige Infos (z. B. Versicherung) in das PDF aufnehmen?');let ld,body='';
- expand(it).forEach(r=>{if(r.d!==ld){body+=(ld!==undefined?'</ul>':'')+`<h3>${fdw(r.d)}</h3><ul>`;ld=r.d}body+=`<li>${esc(rlabel(r))} ${esc(r.i.title)}</li>`});if(ld!==undefined)body+='</ul>';
- const html=`<!doctype html><meta charset=utf-8><title>${esc(t.name)}</title><style>body{font:14px sans-serif;max-width:700px;margin:20px auto;padding:0 12px}h2{border-bottom:1px solid #999;margin-top:22px}li{margin:3px 0}</style><h1>${esc(t.name)}</h1><p>${esc(t.dest)} · ${fd(t.start)} – ${fd(t.end)}</p><h2>Tagesplan</h2>${body}<h2>Buchungen</h2><ul>${bk.map(b=>`<li>${esc(b.type)}: ${esc(b.title)} ${esc(b.ref||'')} ${fd(bdate(b))}</li>`).join('')}</ul>${wi?'<h2>Wichtige Informationen</h2><ul>'+inf.map(i=>`<li><b>${esc(i.title)}</b> ${esc(i.text||'')}</li>`).join('')+'</ul>':''}<script>onload=()=>print()<\/script>`;
- const w=window.open('','_blank');if(!w)return toast('Pop-up blockiert. Bitte erlauben.');w.document.write(html);w.document.close()}
+function makePdf(L){const cl=s=>String(s).replace(/[–—]/g,'-').replace(/→/g,'->').replace(/[“”„]/g,'"').replace(/[’‘]/g,"'").replace(/€/g,'EUR').replace(/[^\x20-\xff]/g,''),e2=s=>s.replace(/[\\()]/g,'\\$&'),pgs=[];let y=800,pg=[];
+ for(const l of L){const sz=l.s,mx=Math.floor((515-(l.ind?14:0))/(sz*.52)),lines=[];let cur='';for(const w of cl(l.x||'').split(' ')){if(cur&&(cur+' '+w).length>mx){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}lines.push(cur);if(l.gap)y-=8;
+  for(const s of lines){if(y<50){pgs.push(pg);pg=[];y=800}y-=sz*1.4;pg.push(`BT /F${l.b?2:1} ${sz} Tf ${40+(l.ind?14:0)} ${y.toFixed(1)} Td (${e2(s)}) Tj ET`)}}
+ pgs.push(pg);const O=[],n=pgs.length;O[1]='<< /Type /Catalog /Pages 2 0 R >>';O[2]=`<< /Type /Pages /Kids [${pgs.map((_,i)=>`${5+i*2} 0 R`).join(' ')}] /Count ${n} >>`;
+ O[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';O[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+ pgs.forEach((p,i)=>{const s=p.join('\n');O[5+i*2]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+i*2} 0 R >>`;O[6+i*2]=`<< /Length ${s.length} >>\nstream\n${s}\nendstream`});
+ let out='%PDF-1.4\n';const off=[];for(let i=1;i<O.length;i++){off[i]=out.length;out+=`${i} 0 obj\n${O[i]}\nendobj\n`}
+ const x=out.length;out+=`xref\n0 ${O.length}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${O.length} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+ return new Blob([Uint8Array.from(out,c=>c.charCodeAt(0))],{type:'application/pdf'})}
+async function pdfPlan(t,wi){const[it,bk,inf]=await Promise.all(['items','bookings','infos'].map(s=>rows(s,t.id))),L=[{s:18,b:1,x:t.name},{s:11,x:`${t.dest} · ${fd(t.start)} - ${fd(t.end)}`},{s:14,b:1,x:'Tagesplan',gap:1}];let ld;
+ expand(it).forEach(r=>{if(r.d!==ld){L.push({s:11,b:1,x:fdw(r.d),gap:1});ld=r.d}L.push({s:10,x:`${rlabel(r)} ${r.i.title}`.trim(),ind:1})});
+ L.push({s:14,b:1,x:'Buchungen',gap:1});bk.forEach(b=>L.push({s:10,x:`${b.type}: ${b.title} ${b.ref?'('+b.ref+')':''} ${fd(bdate(b))}`}));
+ if(wi){L.push({s:14,b:1,x:'Wichtige Informationen',gap:1});inf.forEach(i=>{L.push({s:10,b:1,x:i.title});(i.text||'').split('\n').forEach(x=>L.push({s:10,x,ind:1}))})}
+ const blob=makePdf(L),name=t.name.replace(/[^\wäöüÄÖÜß\- ]/g,'')+'.pdf',f=new File([blob],name,{type:'application/pdf'});
+ if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f],title:t.name});return}catch(e){if(e.name==='AbortError')return}}dl(blob,name)}
 async function cal(ym){let[y,m]=(ym||new Date().toISOString().slice(0,7)).split('-').map(Number);const[ts,it,tk]=await Promise.all([D.all('trips'),D.all('items'),D.all('tasks')]),pd=n=>String(n).padStart(2,'0'),f=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(f.getDay()+6)%7,E=[];
  ts.forEach(t=>E.push({d:t.start,x:'Start: '+t.name,t:t.id},{d:t.end,x:'Ende: '+t.name,t:t.id}));it.filter(i=>i.date).forEach(i=>E.push({d:i.date,x:(i.time||'')+' '+i.title,t:i.tripId}));tk.filter(k=>k.due&&!k.done).forEach(k=>E.push({d:k.due,x:'Aufgabe: '+k.title,t:k.tripId}));
  const tn=Object.fromEntries(ts.map(t=>[t.id,t.name])),pv=new Date(y,m-2,1),nx=new Date(y,m,1),f2=d=>d.getFullYear()+'-'+pd(d.getMonth()+1);let cells='';for(let i=0;i<off;i++)cells+='<div></div>';
@@ -287,7 +314,7 @@ async function demo(){const y=new Date().getFullYear()+1,id=D.uid();await D.put(
  await genItems(await p('bookings',{type:'Flug',title:'Flug: FRA → BKK',provider:'Thai Airways',ref:'TG1234',status:'bestätigt',price:820,cur:'EUR',paid:true,segs:[{from:'FRA',to:'BKK',date:y+'-02-03',time:'13:10',endDate:y+'-02-04',end:'06:10',nr:'TG921'}]}));
  const hb=await p('bookings',{type:'Unterkunft',title:'Riverside Hotel Bangkok',placeId:ho.id,date:y+'-02-04',time:'14:00',endDate:y+'-02-08',end:'11:00',status:'bestätigt',price:36000,cur:'THB',paid:false});await genItems(hb);
  await p('notes',{text:'Late Check-in vorab per Mail ankündigen.',refType:'booking',refId:hb.id,created:Date.now()});
- await p('items',{title:'Wat Arun',type:'Sehenswürdigkeit',placeId:wa.id,date:y+'-02-05',time:'09:00',end:'11:00'});await p('items',{title:'Bootstour Chao Phraya',type:'Aktivität',date:y+'-02-05',time:'10:30',end:'12:30'});await p('items',{title:'Nachtzug nach Chiang Mai',type:'Idee'});
+ await p('items',{title:'Wat Arun',type:'Aktivität',placeId:wa.id,date:y+'-02-05',time:'09:00',end:'11:00'});await p('items',{title:'Bootstour Chao Phraya',type:'Aktivität',date:y+'-02-05',time:'10:30',end:'12:30'});await p('items',{title:'Nachtzug nach Chiang Mai',type:'Idee'});
  await p('tasks',{title:'Reisepass prüfen',due:y+'-01-10',done:false});await p('packing',{title:'Sonnencreme',cat:'Hygiene'});await p('packing',{title:'Ladekabel',cat:'Technik'});await p('infos',{title:'Notruf Thailand',text:'Touristenpolizei: 1155',fav:true})}
 async function migrateData(){if((await D.get('settings','mig2'))?.v)return;for(const b of await D.all('bookings')){if(!Array.isArray(b.segs))b.segs=[];await D.put('bookings',b);if(!(await rows('items',b.tripId)).some(i=>i.bookingId===b.id))await genItems(b)}await D.put('settings',{id:'mig2',v:1})}
 function route(){const[,a,b,c]=location.hash.split('/'),app=$('#app');if(a!=='trip'){delete app.dataset.trip;delete app.dataset.tab}
@@ -295,4 +322,4 @@ function route(){const[,a,b,c]=location.hash.split('/'),app=$('#app');if(a!=='tr
  (a==='trip'?trip(b,c||'ov'):a==='settings'?settings():a==='cal'?cal(b):home()).catch(e=>{console.error(e);app.innerHTML='<div class="card warn">Fehler beim Laden der Daten. Bitte Seite neu laden.</div>'})}
 addEventListener('hashchange',route);navigator.storage?.persist?.();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-migrateData().catch(()=>{}).then(route);
+migrateData().catch(()=>{}).then(route).then(async()=>{const cs=[...new Set((await D.all('bookings')).map(b=>(b.cur||'EUR').toUpperCase()))];if((await refreshRates(cs)).ch)route()}).catch(()=>{});
