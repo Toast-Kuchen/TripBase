@@ -1,0 +1,11 @@
+# Konfiguration des optionalen Google-Places-Proxys (worker.js). Nur nötig, wenn du Google-Orte und -Fotos nutzen willst.
+name = "reiseplaner-proxy"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+# Adresse, unter der die App läuft (genau so, ohne Pfad und ohne abschließenden Schrägstrich), z. B. https://meine-reisen.pages.dev
+ALLOWED_ORIGIN = "https://example.com"
+
+# Den API-Schlüssel NICHT hier eintragen. Er wird als Secret gesetzt:
+#   npx wrangler secret put GOOGLE_PLACES_API_KEY

@@ -1,0 +1,101 @@
+# Architektur
+
+Stand: Version 6.0.0, Datenschema 3.
+
+## Entscheidung: v5 ausbauen statt neu bauen
+
+Der Auftrag nennt als Beispiel Vite und TypeScript. Der Auftraggeber hat sich ausdrücklich für den **Ausbau der vorhandenen Fassung (reiseplaner_5)** entschieden. Deshalb gilt:
+
+- Vanilla-JavaScript mit ES-Modulen, **kein Framework, kein TypeScript, kein Bundler**.
+- Die Dateien im Projektwurzelverzeichnis sind zugleich die ausgelieferten Dateien. Der „Build“ kopiert sie nach `dist/` und stempelt die Cache-Version (`scripts/build.mjs`).
+- Eine Laufzeit-Abhängigkeit: Leaflet 1.9.4 (lokal eingebunden unter `vendor/leaflet/`, kein CDN).
+- Der frühere Einzeldatei-Code wurde in Module zerlegt, damit Fachlogik und Oberfläche getrennt testbar sind.
+
+Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die Fachlogik, bei `npm run check` (Syntax, Imports, Precache-Liste) und bei den Browser-Tests.
+
+## Schichten
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Oberfläche   app.js · tabs.js · plan.js · bookings.js ·      │
+│              places.js · map.js · sheet.js · settings.js ·   │
+│              share.js · reminders.js · extras.js · ui.js     │
+├──────────────────────────────────────────────────────────────┤
+│ Fachlogik    lib.js   (rein, ohne DOM und ohne IndexedDB)    │
+│              backup.js · zip.js (rein, nutzen nur Web-Crypto)│
+├──────────────────────────────────────────────────────────────┤
+│ Daten        db.js    (IndexedDB, Migrationen, Transaktionen)│
+├──────────────────────────────────────────────────────────────┤
+│ Hülle        index.html · manifest · sw.js · style.css       │
+└──────────────────────────────────────────────────────────────┘
+```
+
+| Modul | Aufgabe |
+|---|---|
+| `lib.js` | Zeitrechnung auf Datum-/Uhrzeit-Zeichenketten, Erweiterung mehrtägiger Einträge, Überschneidungen, Timeline-Layout, freie Zeitfenster, Stationszuordnung, Kosten und Summen je Währung, Erinnerungen, ICS-Erzeugung, Backup-Fälligkeit |
+| `db.js` | Stores, Migrationen 1→2→3, `upgradeData` (dieselbe Umwandlung für lokale Datenbank und importierte Backups), atomare Operationen `deleteTrip`, `replaceAll`, `mergeAll` |
+| `zip.js` | ZIP schreiben/lesen ohne Bibliothek (CRC-32, Größenlimit beim Lesen; Deflate über `CompressionStream`, ohne diese API wird unkomprimiert geschrieben, und komprimierte Einträge lassen sich dann nicht lesen) |
+| `backup.js` | Backup-Format, optionale Verschlüsselung, Prüfung (`checkBackup`), Einlesen älterer JSON-Backups |
+| `app.js` | Router, Startseite, Kalender, Start (`boot`) |
+| `tabs.js` | Reiseansicht mit allen Reitern |
+| `plan.js`, `bookings.js` | Reiseplan (kompakt/Timeline) und Buchungen mit Segmenten; Buchungen erzeugen verknüpfte Plan-Einträge |
+| `places.js`, `map.js` | Ortssuche (Photon/Overpass, optional Google-Proxy), Fotos, Titelbilder; Leaflet-Karte |
+| `sheet.js` | Detailansicht, Bearbeiten, Löschen **mit Aufräumen** abhängiger Verweise, Dokumentanhänge |
+| `settings.js` | Einstellungen, Backup erstellen/prüfen/wiederherstellen, Beispieldaten |
+| `share.js` | Reise als PDF oder ZIP teilen; Auswahl der Inhalte |
+| `reminders.js` | Fällige/anstehende Erinnerungen, Timer und Mitteilungen solange die App läuft |
+| `extras.js` | Wetter (Open-Meteo), Wechselkurse, PDF-Erzeugung |
+| `ui.js` | Formular-Dialog, Meldungen (Toast, Fehlerleiste), Router-Aufruf |
+
+## Navigation
+
+Hash-Router (`location.hash`), damit Zurück-Taste und Deep Links auch im Home-Bildschirm-Modus funktionieren.
+
+| Hash | Ansicht |
+|---|---|
+| `#/` | Startseite: Reisen, Sortierung, Backup-Hinweis, Erinnerungen |
+| `#/trip/<id>/<tab>` | Reise mit Reiter `ov, items, places, map, bookings, docs, infos, more, stations, tasks, packing, notes, costs` |
+| `#/trip/<id>/<tab>?open=kind:id` | Reiter und öffnet gleich den Datensatz (Kalender, Erinnerungen) |
+| `#/plan` | Reiseplan der aktuellen oder zuletzt geöffneten Reise |
+| `#/cal/<JJJJ-MM>` | Kalender |
+| `#/settings` | Einstellungen |
+
+Der Router serialisiert Aufrufe (läuft einer, wird danach genau einmal neu gerendert). `#app` trägt `data-busy` und `data-route`; die Browser-Tests warten darauf statt auf feste Zeiten.
+
+## Datenfluss
+
+1. **Start (`boot`)**: Fehlerbehandler für Schreibfehler setzen → Datenbank öffnen (bei Fehler klare Meldung statt leerer Seite) → Einstellungen laden → Service Worker registrieren → persistenten Speicher anfragen → Router.
+2. **Lesen**: Ansichten lesen pro Reise über den Index `tripId` und rendern HTML-Zeichenketten (mit Escaping über `ui.js`).
+3. **Schreiben**: Jede Änderung ist eine eigene IndexedDB-Transaktion. Mehrere Stores gemeinsam (Reise löschen, Backup ersetzen/hinzufügen) laufen in **einer** Transaktion: ganz oder gar nicht.
+4. **Fehler beim Schreiben** (z. B. Speicher voll) werden vom Datenbank-Layer an einen Handler gemeldet, der eine sichtbare Fehlerleiste mit Hinweis auf ein Backup zeigt.
+5. **Externe Daten** werden nur auf Anforderung geladen, mit Zeitlimit von 12 s je Abfrage (`tfetch` in `ui.js`); bei Fehler erscheint ein Hinweis, die App bleibt benutzbar. Ergebnisse, die offline gebraucht werden (Ortsdaten, Titelbilder, letzter Kurs, letzte Wettervorhersage), werden lokal abgelegt (`places`, `trips.img`, `settings` mit Schlüssel `rates` bzw. `wx:<tripId>`).
+
+## Offline-Strategie
+
+- **App-Hülle**: Der Service Worker legt beim Installieren alle Dateien der Liste `A` (`sw.js`) in den Cache (`caches.addAll`). Anfragen derselben Herkunft werden zuerst aus dem Cache beantwortet (Cache-First). Navigationsanfragen ohne Treffer fallen auf `index.html` zurück.
+- **Version**: `V` wird beim Build/Dev-Start aus einem Hash über alle Dateien gesetzt. Eine geänderte Datei ergibt einen neuen Cache; alte Caches werden beim Aktivieren gelöscht. Nutzer bekommen eine neue Fassung beim nächsten Start (kein erzwungenes Neuladen während der Arbeit).
+- **Externe Dienste** laufen **am Service Worker vorbei** direkt ins Netz (Karten, Suche, Wetter, Kurse). Es werden keine fremden Antworten im Cache Storage abgelegt. Dadurch gibt es auch keine Offline-Kartenkacheln.
+- **Nutzerdaten** liegen in IndexedDB (Reisen, Dokumente als Blob). Sie sind vollständig offline les- und schreibbar.
+- **Persistenz**: `navigator.storage.persist()` wird angefragt. Ob iOS dies gewährt, lässt sich nicht erzwingen; deshalb Backup-Hinweis.
+- `npm run check` stellt sicher, dass jede importierte Datei auch in der Precache-Liste steht. Fehlt eine, würde die App offline nicht starten.
+
+## Zeit und Zeitzonen
+
+Alle Zeiten sind **Ortszeiten am Reiseziel als Text** (`JJJJ-MM-TT`, `HH:MM`). Es gibt keine Umrechnung. Rechnungen (Dauer, Überschneidung, Reihenfolge) laufen über „Minuten seit Epoche, als wäre es UTC“ (`toMin`), damit Sommerzeit des Geräts keinen Einfluss hat. Ein Flug, der um 22:00 in Berlin startet und um 14:00 in Bangkok ankommt, wird mit diesen beiden Ortszeiten gespeichert; die tatsächliche Flugdauer wird **nicht** berechnet.
+ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt dieselbe Uhrzeit, in der Zeitzone, in der das Gerät gerade steht.
+
+## Sicherheit und Datenschutz
+
+- Keine Konten, kein eigener Server, keine Telemetrie.
+- Der einzige mögliche Schlüssel (Google) liegt als **Secret im Cloudflare-Worker** und nie im Client. `scripts/check.mjs` sucht im Quelltext nach Schlüsselmustern.
+- Anfragen an externe Dienste enthalten nur Suchbegriff/Koordinate/Währungscode. Die Browser-Tests prüfen, dass nur die dokumentierten Hosts kontaktiert werden und dass ausgewählte Markierungstexte aus Buchungen, Notizen und Infos (Testdaten) in keiner Anfrage vorkommen. Das ist eine Stichprobe, kein Beweis für alle Eingaben.
+- Ausgabe in HTML wird escaped. Weblinks (Website, weiterer Link, Bildquelle) werden nur ausgegeben, wenn sie mit `http://` oder `https://` beginnen (`httpUrl` in `ui.js`); das gilt auch für Daten aus importierten Backups. Ein Browser-Test prüft das mit manipulierten Daten.
+- Inhalte in PDF/ZIP zum Teilen: Infos, Notizen und Aufgaben sind **standardmäßig abgewählt**.
+- Verschlüsselung des Backups: AES-256-GCM, Schlüssel per PBKDF2-SHA-256 (250.000 Runden, zufälliges Salz), Header `RPBK`. Das ist **keine** ZIP-Verschlüsselung; die Datei lässt sich nur mit dieser App (oder eigenem Skript nach dem dokumentierten Aufbau) öffnen.
+
+## Warum so
+
+- **IndexedDB statt localStorage**: Dokumente als Blob, Transaktionen, Indizes.
+- **Eigene ZIP-Implementierung**: kleine Abhängigkeitsliste, bekannte Grenzen (kein ZIP64) und Tests.
+- **Wall-Clock-Zeiten**: Eine Reiseplanung arbeitet mit Orts­zeiten; Zeitzonenlogik wäre Fehlerquelle ohne Nutzen für den MVP.
+- **Karte ohne Offline-Kacheln**: Die Nutzungsbedingungen der OSM-Kachelserver verbieten Massen-Download; echte Offline-Karten gehören zu Version 2 (eigene Quelle nötig).

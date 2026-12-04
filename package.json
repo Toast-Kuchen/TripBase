@@ -1,0 +1,26 @@
+{
+  "name": "reiseplaner",
+  "version": "6.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Persönlicher Reiseplaner als offline-fähige PWA (iPhone-first, lokale Daten)",
+  "scripts": {
+    "start": "node scripts/dev.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "check": "node scripts/check.mjs",
+    "test": "node scripts/test.mjs unit",
+    "test:e2e": "node scripts/test.mjs e2e",
+    "build": "node scripts/build.mjs",
+    "verify": "npm run check && npm test && npm run build"
+  },
+  "dependencies": {
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.0.0",
+    "playwright-core": "1.49.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
