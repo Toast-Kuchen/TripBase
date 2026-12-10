@@ -1,0 +1,85 @@
+# CLAUDE.md
+
+Hinweise für Claude Code zur Arbeit in diesem Repository.
+
+## Projekt
+
+**Reiseplaner** (Repo `tripbase`, npm-Name `reiseplaner`): persönliche, offline-fähige PWA zur Reiseplanung, iPhone-first.
+Alle Nutzerdaten liegen lokal in IndexedDB. Kein Konto, kein eigener Server, keine Cloud, keine Telemetrie.
+Version 6.0.0, Datenschema 3. Sprache von Oberfläche, Kommentaren, Doku und Commit-Texten: **Deutsch**.
+
+## Technik – bewusste Entscheidungen (nicht ändern ohne Auftrag)
+
+- **Vanilla-JavaScript mit ES-Modulen. Kein Framework, kein TypeScript, kein Bundler.** Keine neuen Laufzeit-Abhängigkeiten einführen.
+- Die Dateien im Wurzelverzeichnis *sind* die ausgelieferten Dateien. Der Build kopiert sie nur nach `dist/` und stempelt die Service-Worker-Version.
+- Einzige Laufzeit-Abhängigkeit: Leaflet 1.9.4, lokal unter `vendor/leaflet/` (kein CDN; neu erzeugen mit `npm run vendor`). `vendor/` nicht von Hand bearbeiten.
+- Dev-Abhängigkeiten: `fake-indexeddb` (Unit-Tests), `playwright-core` (E2E, nutzt installiertes Chrome, lädt keine Browser).
+- Node ≥ 20.
+
+## Befehle
+
+```bash
+npm ci              # Abhängigkeiten (nur für Tests nötig)
+npm start           # Dev-Server http://127.0.0.1:8080/ (--port, --host), Cache-Control: no-store, SW-Version aus Inhalt
+npm run check       # Syntax, Imports, Precache-Liste, Versionsabgleich, Secret-Scan (braucht kein npm ci)
+npm test            # Unit-Tests (node:test, tests/unit/*.test.mjs)
+npm run test:e2e    # Browser-Tests in Chrome (tests/e2e/), ca. 1 min; Chrome-Pfad ggf. via CHROME_PATH=…
+npm run build       # check + Kopie nach dist/ + Cache-Version stempeln (reproduzierbar)
+npm run verify      # check + test + build
+```
+
+Einzelnen Test laufen lassen: `node --test tests/unit/lib.test.mjs`.
+In dieser Cloud-Umgebung liegt Chromium unter `/opt/pw-browsers/chromium` → `CHROME_PATH=/opt/pw-browsers/chromium npm run test:e2e`.
+
+Vor Abschluss einer Änderung mindestens `npm run check` und `npm test` ausführen; bei UI-Änderungen auch `npm run test:e2e`.
+
+## Architektur
+
+Schichten (Details: `docs/ARCHITEKTUR.md`):
+
+| Schicht | Dateien |
+|---|---|
+| Oberfläche | `app.js` (Router, Startseite, Kalender, `boot`), `tabs.js` (Reiseansicht/Reiter), `plan.js`, `bookings.js`, `places.js`, `map.js`, `sheet.js` (Details, Bearbeiten, Löschen mit Aufräumen, Dokumente), `settings.js` (Einstellungen, Backup/Restore, Beispieldaten), `share.js`, `reminders.js`, `extras.js` (Wetter, Kurse, PDF), `ui.js` (gemeinsame Helfer) |
+| Fachlogik (rein) | `lib.js` (kein DOM, kein IndexedDB, läuft in Node), `backup.js`, `zip.js` (nur Web-Crypto/CompressionStream) |
+| Daten | `db.js` (IndexedDB, Stores, Migrationen, atomare Mehr-Store-Transaktionen) |
+| Hülle | `index.html`, `manifest.webmanifest`, `sw.js`, `style.css`, Icons |
+| Optionaler Proxy | `worker.js` + `wrangler.toml` (Cloudflare Worker für Google Places) |
+| Werkzeuge | `scripts/` (`dev`, `build`, `check`, `test`, `vendor`, `sw-stamp`) |
+
+- Hash-Router (`#/`, `#/trip/<id>/<tab>[?open=kind:id]`, `#/plan`, `#/cal/<JJJJ-MM>`, `#/settings`). `#app` trägt `data-busy`/`data-route`; E2E-Tests warten darauf statt auf feste Zeiten – beibehalten.
+- Ansichten rendern HTML-Strings. Gemeinsamer Laufzeitzustand in `S` (`ui.js`).
+
+## Wichtige Regeln und Fallstricke
+
+- **Neue Quelldatei ⇒ in die Precache-Liste `A` in `sw.js` eintragen.** Sonst startet die App offline nicht. `npm run check` prüft das (Imports ab `app.js` und Verweise in `index.html`).
+- `const V='reiseplaner-dev'` und `const A=[…]` in `sw.js` werden per Regex von `scripts/sw-stamp.mjs` gelesen/ersetzt – Format dieser Zeilen nicht ändern.
+- **Version** muss in `package.json` und `APP_VERSION` in `settings.js` übereinstimmen (prüft `check`).
+- **Schema-Änderung**: `VERSION` in `db.js` erhöhen, IndexedDB-Migration in `MIGRATIONS` **und** reine Datenumwandlung in `upgradeData` ergänzen (importierte Backups laufen durch dieselbe Umwandlung). Unit-Tests in `tests/unit/db.test.mjs` erweitern; `docs/DATENMODELL.md` aktualisieren.
+- Neuer Store mit Reisebezug: Feld `tripId` + Index `tripId`; Löschregeln (Aufräumen von Verweisen in `sheet.js`, `deleteTrip`) und Backup berücksichtigen.
+- Mehrere Stores gemeinsam ändern ⇒ **eine** Transaktion (ganz oder gar nicht).
+- **Zeiten** sind Ortszeiten am Reiseziel als Text (`JJJJ-MM-TT`, `HH:MM`), ohne Zeitzone. Rechnen über `toMin` (Date.UTC-basiert). Keine Zeitzonenlogik einführen.
+- **Namensfalle `placeId`**: in `items`/`bookings`/`stations` = Verweis auf lokalen Ort (`places.id`); im Ort selbst = externe ID des Suchdienstes.
+- **Sicherheit**: HTML-Ausgabe immer über `esc` (`ui.js`); Links nur ausgeben, wenn `httpUrl(u)` wahr ist (gilt auch für importierte Daten). Netzabfragen über `tfetch` (12-s-Zeitlimit).
+- **Datenschutz**: An externe Dienste nur Suchbegriff, Ortsname, Koordinate oder Währungscode senden – nie Buchungen, Notizen, Infos, Dokumente, Preise. Neue Hosts müssen in `tests/e2e/support.mjs` (`mockExternal`) nachgespielt und dokumentiert werden (README-Tabelle, Hinweistext in `settings.js`).
+- **Google-Inhalte**: Google-Fotos nie speichern (nicht in DB, Backup oder PDF). Google-Orte nur mit Opt-in auf der OSM-Karte.
+- **Keine Secrets im Repo.** Google-Schlüssel nur als Wrangler-Secret (`GOOGLE_PLACES_API_KEY`). `check` scannt nach Schlüsselmustern und bricht bei vorhandener `.env` ab.
+- Service Worker beantwortet nur Anfragen derselben Herkunft (Cache-First); externe Dienste gehen direkt ins Netz – keine fremden Antworten cachen (OSM-Kachel-Richtlinie).
+- Teilen (PDF/ZIP): Infos, Notizen, Aufgaben standardmäßig abgewählt lassen.
+
+## Code-Stil
+
+- Sehr kompakter Stil wie im Bestand: kurze Namen, wenig Leerzeichen, Arrow-Functions, Einrückung mit einem Leerzeichen. Bestehenden Stil der jeweiligen Datei übernehmen, nicht umformatieren.
+- Kommentare und JSDoc-Kurzbeschreibungen auf Deutsch; UI-Texte Deutsch (`de-DE`-Formatierung).
+- Fachlogik ohne Browserbezug gehört nach `lib.js` und bekommt Unit-Tests.
+
+## Tests
+
+- Unit (`tests/unit/`): `node:test` + `assert/strict`; `db`-Tests mit `fake-indexeddb`.
+- E2E (`tests/e2e/`): Playwright-core gegen Dev-Server, Viewport 390×844, `de-DE`, `Europe/Berlin`. Alle externen Dienste sind gemockt; unbekannte externe Hosts schlagen fehl. Hilfen in `support.mjs` (`launch`, `fill`, `setOffline`, `outbound`).
+- Kein Test auf echtem iPhone/Safari vorhanden (siehe README-Checkliste).
+
+## Dokumentation
+
+`README.md` (Bedienung, Deployment, APIs), `docs/ARCHITEKTUR.md`, `docs/DATENMODELL.md`, `docs/ANFORDERUNGEN.md`, `docs/EINSCHRAENKUNGEN.md`, `docs/TESTBERICHT.md`. Bei Änderungen an Verhalten, Datenmodell oder Testzahlen die betroffenen Dokumente mitpflegen.
+
+Hinweis: README erwähnt `.env.example` und `.gitignore`, beide fehlen derzeit im Repository. `dist/` und `node_modules/` nicht committen.
