@@ -104,3 +104,18 @@ progress{width:100%;height:10px;accent-color:var(--acc)}
 .ce{display:flex;gap:10px;align-items:baseline;padding:9px 12px;margin:0 0 4px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;text-decoration:none}
 .ce .cz{width:42px;flex:none;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}.ce .cz:empty{display:none}.ce .cx{min-width:0;overflow-wrap:anywhere}
 .ce.se{background:color-mix(in srgb,var(--acc) 16%,var(--card));border-left:4px solid var(--acc);font-weight:600}
+/* Planung: Tagesblock (6.4.0) */
+.pd{margin:0 0 6px}.pd h2{margin:14px 0 6px}.pd h2 .ic{vertical-align:-3px;color:var(--acc)}
+.pdchips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 2px}.pdc{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:.85rem;color:var(--mut)}.pdc .ic{flex:none}.pdc.wn{color:var(--warn);border-color:var(--warn);font-weight:600}
+.pds{display:flex;align-items:center;gap:8px;min-height:38px;margin:0 0 5px;padding:6px 12px;border-radius:10px;background:color-mix(in srgb,var(--acc) 12%,var(--card));font-size:.88rem;cursor:pointer}
+.pds .pdx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pds .mut{flex:none;font-size:.8rem}
+.pdl{margin:0 0 6px;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.pdr{display:flex;align-items:center;gap:10px;min-height:54px;padding:9px 12px;cursor:pointer}.pdr+.pdr,.pdg+.pdr,.pdr+.pdg{border-top:1px solid var(--line)}
+.pdr .pdt{width:46px;flex:none;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums;line-height:1.2}.pdr .pdt span{display:block;font-weight:400;font-size:.78rem;color:var(--mut)}
+.pdi{display:flex;flex:none;color:var(--acc)}.pdf{display:flex;align-items:center;gap:6px;flex:none;color:var(--mut)}.pdf .warn{display:flex}
+.pdr.pdw{box-shadow:inset 4px 0 0 var(--warn)}.pdr .cb b{overflow-wrap:anywhere}
+.pdl.nt .pdt{display:none}
+.pdg{padding:3px 12px;text-align:center;font-size:.78rem;color:var(--mut);background:color-mix(in srgb,var(--line) 40%,transparent)}
+.pd .tl{margin:0 0 6px}
+
+.plc{flex-wrap:wrap}.row.plc>.seg2{flex:1 1 220px;min-width:220px}.plc .chk{flex:none} /* .row>div:first-child (0,2,1) schlägt .plc .seg2 */

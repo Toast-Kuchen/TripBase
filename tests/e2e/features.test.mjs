@@ -25,7 +25,7 @@ describe('Funktionen auf Beispieldaten',()=>{
  it('Einträge ohne Uhrzeit bleiben sichtbar, Ideen lassen sich in den Tagesplan übernehmen',async()=>{
   await tab('items');
   ok((await txt()).includes('Ideen (ohne Datum)')&&(await txt()).includes('Nachtzug nach Chiang Mai prüfen'),'Idee ohne Datum sichtbar');
-  await page.click('.card[data-k=item]:has-text("Nachtzug")');await page.waitForSelector('#dlg[open] [data-a=edit]');
+  await page.click('.pdr[data-k=item]:has-text("Nachtzug")');await page.waitForSelector('#dlg[open] [data-a=edit]');
   await page.click('#dlg [data-a=edit]');await page.waitForSelector('#dlg[open] [name=title]');
   await fill(page,{type:'Zug',date:`${Y}-02-08`});await submit(page);await settle(page);
   ok(!(await txt()).includes('Ideen (ohne Datum)'),'Idee ist jetzt im Tagesplan');
@@ -39,7 +39,21 @@ describe('Funktionen auf Beispieldaten',()=>{
  it('Mehrtägige Unterkunft erscheint an jedem Tag des Aufenthalts',async()=>{
   await tab('items');const t=await txt();
   for(const d of['4','5','6','7','8'])ok(t.includes(`${d}. Februar`),'Tag '+d+' vorhanden');
-  ok((await page.locator('.card[data-k=item]:has-text("Riverside Hotel")').count())>=4,'Hotel an mehreren Tagen')});
+  ok((await page.locator('.pds[data-k=item]:has-text("Riverside Hotel")').count())>=5,'Hotel an jedem Tag als schlanke Zeile');
+  assert.equal(await page.locator('.pdr[data-k=item]:has-text("Riverside Hotel")').count(),0,'Hotel ist keine große Zeile mehr');
+  const sl=await page.locator('.pds[data-k=item]:has-text("Riverside Hotel")').allInnerTexts();
+  ok(/Check-in 14:00/.test(sl[0])&&/4 Nächte/.test(sl[0]),sl[0]);ok(sl.some(x=>/Nacht 2 von 4/.test(x)),'Zwischentag: Nacht 2 von 4');ok(/Check-out 11:00/.test(sl.at(-1)),sl.at(-1));
+  await page.click('.pds[data-k=item]:has-text("Check-in")');await page.waitForSelector('#dlg[open] .acts');ok((await txt('#dlg')).includes('Riverside Hotel'),'schlanke Zeile öffnet das Detailblatt');await page.keyboard.press('Escape')});
+
+ it('Planung: Tagesblock mit Zeit links, Kurzchips oben, Zeitspalte entfällt an Tagen ohne Uhrzeit',async()=>{
+  await tab('items');
+  ok(await page.locator('.pdchips .pdc').count()>=2,'Kurzchips');ok((await txt('.pdchips')).includes('Tage geplant'));
+  ok(await page.locator('.pdl .pdr .pdt').count()>0,'Zeilen mit Zeitspalte');
+  const t0=await page.locator('.pdr:has-text("Wat Arun") .pdt').first().innerText();ok(/\d\d:\d\d/.test(t0),'Uhrzeit links: '+t0);
+  const hidden=await page.locator('.pdl.nt').count();ok(hidden>=1,'Tage nur mit Aufgaben/ohne Zeit blenden die Zeitspalte aus');
+  assert.equal(await page.locator('.pdl.nt .pdt').first().isVisible(),false);
+  await page.click('[data-pv=t]');await settle(page);ok(await page.locator('.tl .tb').count()>0&&await page.locator('.pds').count()>=5,'Timeline behält Blöcke und schlanke Unterkunftszeilen');
+  await page.click('[data-pv=c]');await settle(page)});
 
  it('Plan lässt sich nach Stationen gruppieren, die chronologische Ansicht bleibt Standard',async()=>{
   await tab('items');assert.equal(await page.locator('.stn').count(),0);

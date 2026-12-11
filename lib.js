@@ -44,6 +44,19 @@ export function rlabel(r){
  if(r.k==='e')return(ac?'Check-out ':'Ankunft ')+(i.end||'');
  return i.endDate&&i.endDate>i.date?(ac?'Check-in ':'ab ')+(i.time||''):(i.time||'')+(i.end?'–'+i.end:'')}
 
+/** Tage zwischen zwei Datumstexten (b − a). */
+export const daysBetween=(a,b)=>Math.round((toMin(b)-toMin(a))/1440);
+
+/** Schlanke Zeile statt Karte im Tagesplan: mehrtägige Unterkünfte und Mietwagen (alle Tage) sowie Zwischentage anderer mehrtägiger Einträge.
+ *  Liefert {lead,tail} (Text vorn fett, Text hinten gedämpft) oder null, wenn die Zeile eine normale Zeile bleibt. */
+export function slimRow(r){
+ const i=r.i;if(!i||i._task||!i.date||!i.endDate||i.endDate<=i.date)return null;
+ const ac=i.type==='Unterkunft',mc=i.type==='Mietwagen',n=daysBetween(i.date,i.endDate),k=daysBetween(i.date,r.d)+1;
+ if(!ac&&!mc)return r.k==='c'?{lead:'läuft',tail:''}:null;
+ if(r.k==='s')return{lead:(ac?'Check-in ':'Abholung ')+(i.time||'').trim(),tail:ac?`${n} ${n===1?'Nacht':'Nächte'}`:`${n} ${n===1?'Tag':'Tage'}`};
+ if(r.k==='c')return{lead:ac?'Übernachtung':'Mietwagen',tail:`${ac?'Nacht':'Tag'} ${k} von ${n}`};
+ return{lead:(ac?'Check-out ':'Rückgabe ')+(i.end||'').trim(),tail:''}}
+
 /** Freie Zeitfenster zwischen terminierten Einträgen eines Tages. Rückgabe: Map Zeile -> freie Minuten davor. */
 export function dayGaps(rows,min=30){
  const out=new Map();let prev=null;

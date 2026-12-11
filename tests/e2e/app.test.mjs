@@ -91,7 +91,7 @@ describe('Reiseplaner im Browser',()=>{
   await page.waitForSelector('#dlg[open] [name=title]');
   await fill(page,{title:'Abendessen',type:'Restaurant',date:addDays(START,2),time:'19:30',dur:90});await submit(page);
   await tab('items');
-  ok((await txt()).includes('Überschneidung'),'Überschneidung wird markiert');
+  ok(await page.locator('.pdc.wn').count()===1&&(await page.locator('.pdr.pdw').count())>=2,'Überschneidung wird markiert (Chip und Zeilen)');
   ok((await txt()).includes('Frei:'),'Kompaktansicht zeigt freie Zeit');
   await page.click('[data-pv=t]');await page.waitForTimeout(300);
   assert.equal(await page.locator('.tl .tb').count(),3);

@@ -154,3 +154,21 @@ test('carryBooking nimmt Eingaben mit: Datum ↔ erstes Segment, Ortsfeld nur wo
   const d=L.carryBooking({type:'Aktivität',placeId:'p1',date:'2027-02-04'},'Unterkunft');assert.equal(d.placeId,'p1');assert.equal(d.date,'2027-02-04');
   const e=L.carryBooking({type:'Flug',title:'F',segs:[]},'Unterkunft');assert.equal(e.date,'');assert.deepEqual(e.segs,[]);
 });
+
+test('daysBetween zählt Kalendertage, auch über Sommerzeit',()=>{
+  assert.equal(L.daysBetween('2027-02-04','2027-02-08'),4);assert.equal(L.daysBetween('2027-03-27','2027-03-29'),2);assert.equal(L.daysBetween('2027-02-08','2027-02-04'),-4);
+});
+test('slimRow: Unterkunft und Mietwagen als schlanke Zeilen, Zwischentage anderer Einträge, sonst null',()=>{
+  const h={id:'h',type:'Unterkunft',title:'Hotel',date:'2027-02-04',time:'14:00',endDate:'2027-02-06',end:'11:00'};
+  const R=L.expand([h]);assert.equal(R.length,3);
+  assert.deepEqual(L.slimRow(R[0]),{lead:'Check-in 14:00',tail:'2 Nächte'});
+  assert.deepEqual(L.slimRow(R[1]),{lead:'Übernachtung',tail:'Nacht 2 von 2'});
+  assert.deepEqual(L.slimRow(R[2]),{lead:'Check-out 11:00',tail:''});
+  const one=L.expand([{...h,endDate:'2027-02-05'}]);assert.equal(L.slimRow(one[0]).tail,'1 Nacht');
+  const m=L.expand([{id:'m',type:'Mietwagen',title:'Auto',date:'2027-02-04',time:'10:00',endDate:'2027-02-07',end:'09:00'}]);
+  assert.deepEqual(m.map(L.slimRow),[{lead:'Abholung 10:00',tail:'3 Tage'},{lead:'Mietwagen',tail:'Tag 2 von 3'},{lead:'Mietwagen',tail:'Tag 3 von 3'},{lead:'Rückgabe 09:00',tail:''}]);
+  const x=L.expand([{id:'x',type:'Aktivität',title:'Trek',date:'2027-02-04',time:'08:00',endDate:'2027-02-06',end:'16:00'}]);
+  assert.equal(L.slimRow(x[0]),null,'Start bleibt normale Zeile');assert.deepEqual(L.slimRow(x[1]),{lead:'läuft',tail:''});assert.equal(L.slimRow(x[2]),null,'Ende bleibt normale Zeile');
+  assert.equal(L.slimRow({i:{id:'e',type:'Unterkunft',date:'2027-02-04',time:'15:00'},d:'2027-02-04',k:'s'}),null,'eintägig = normale Zeile');
+  assert.equal(L.slimRow({i:{_task:true,type:'Aufgabe',date:'2027-02-04'},d:'2027-02-04',k:'s'}),null);
+});
