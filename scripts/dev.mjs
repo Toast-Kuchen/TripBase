@@ -8,7 +8,7 @@ import{stampSw}from'./sw-stamp.mjs';
 const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const arg=(n,d)=>{const i=process.argv.indexOf('--'+n);return i>0?process.argv[i+1]:d};
 const port=+(arg('port',process.env.PORT||8080)),host=arg('host',process.env.HOST||'127.0.0.1');
-const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'};
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.wasm':'application/wasm'};
 // Nur diese Wurzel-Dateien und Ordner werden ausgeliefert (keine package.json, node_modules, tests …)
 const OK=/^\/(?:$|index\.html$|manifest\.webmanifest$|sw\.js$|style\.css$|[\w-]+\.js$|icon-\d+\.png$|vendor\/.+)/;
 

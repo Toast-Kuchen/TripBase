@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.2.0, Datenschema 3.
+Stand: Version 6.3.0, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -8,7 +8,7 @@ Der Auftrag nennt als Beispiel Vite und TypeScript. Der Auftraggeber hat sich au
 
 - Vanilla-JavaScript mit ES-Modulen, **kein Framework, kein TypeScript, kein Bundler**.
 - Die Dateien im Projektwurzelverzeichnis sind zugleich die ausgelieferten Dateien. Der „Build“ kopiert sie nach `dist/` und stempelt die Cache-Version (`scripts/build.mjs`).
-- Zwei Laufzeit-Abhängigkeiten, beide lokal eingebunden und ohne CDN: Leaflet 1.9.4 (`vendor/leaflet/`) und seit 6.1.0 pdf.js 6.5.438 im Legacy-Build (`vendor/pdfjs/`, nur Hauptbibliothek und Worker). pdf.js wird erst beim ersten Einlesen einer Rechnung nachgeladen (dynamischer Import) und liegt im Precache, funktioniert also offline.
+- Drei Laufzeit-Abhängigkeiten, alle lokal eingebunden und ohne CDN: Leaflet 1.9.4 (`vendor/leaflet/`), seit 6.1.0 pdf.js 6.5.438 im Legacy-Build (`vendor/pdfjs/`, nur Hauptbibliothek und Worker) und seit 6.3.0 Tesseract.js 7.0.0 (`vendor/tesseract/`: Worker, Kern mit und ohne SIMD, deutsche Sprachdaten `4.0.0_best_int`, zusammen ca. 7 MB). pdf.js und Tesseract werden erst beim ersten Einlesen nachgeladen (dynamischer Import) und liegen im Precache, funktionieren also offline. Tesseract startet nur mit lokalen Pfaden (`workerPath`, `corePath`, `langPath`, `cacheMethod:'none'`); ohne diese Pfade würde es von einem CDN laden.
 - Der frühere Einzeldatei-Code wurde in Module zerlegt, damit Fachlogik und Oberfläche getrennt testbar sind.
 
 Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die Fachlogik, bei `npm run check` (Syntax, Imports, Precache-Liste) und bei den Browser-Tests.
@@ -39,8 +39,11 @@ Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die 
 | `backup.js` | Backup-Format, optionale Verschlüsselung, Prüfung (`checkBackup`), Einlesen älterer JSON-Backups |
 | `app.js` | Router, Startseite, Kalender, Start (`boot`) |
 | `tabs.js` | Reiseansicht mit allen Reitern |
-| `plan.js`, `bookings.js` | Reiseplan (kompakt/Timeline) und Buchungen mit Segmenten; Buchungen erzeugen verknüpfte Plan-Einträge. `bookings.js` enthält auch den Ablauf „Rechnung einlesen“ |
+| `plan.js`, `bookings.js` | Reiseplan (kompakt/Timeline) und Buchungen mit Segmenten; Buchungen erzeugen verknüpfte Plan-Einträge. `bookings.js` enthält auch den Ablauf „Dokument einlesen“ (Prüfdialoge je Art, Speichern) |
 | `invoice.js` | Rein (kein DOM, kein IndexedDB, läuft in Node): setzt PDF-Textteile zu Zeilen zusammen und erkennt aus dem Rechnungstext Name, Adresse, Check-in/-out mit Uhrzeit, Gesamtbetrag mit Währung, Nummer, Zahlstatus, Telefon und Website der Unterkunft |
+| `docparse.js` | Rein (läuft in Node): `classify` rät die Art (Unterkunft, Flug, Zug, Mietwagen, Ticket, sonstig) aus gewichteten Stichwörtern, `parseFlight`/`parseTrain`/`parseRental`/`parseTicket`/`parseOther` lesen die Felder, `parseDocument` wählt; Unterkünfte gehen an `parseInvoice`. Datumsangaben ohne Jahr nutzen das Jahr der Reise |
+| `imgprep.js` | Rein (läuft in Node): Graustufen, Verkleinern, Kontrast strecken, Hintergrund ausgleichen, Schärfen, Otsu-Schwelle, Tintenmaske, Schräglage (Projektionsprofil), Zeilenverhältnis (quer erkannt), Schärfemaß, Textrahmen, Rahmenrechnung des Zuschneideblatts |
+| `ocr.js`, `crop.js`, `readdoc.js` | Browserteil: `ocr.js` lädt Bilder (EXIF-Ausrichtung), rendert gedreht/zugeschnitten/begradigt und ruft Tesseract auf (ein Worker je Lesevorgang, am Ende beendet); `crop.js` ist das Zuschneideblatt; `readdoc.js` entscheidet je Datei: PDF mit Text → direkt, Scan-PDF → Seiten rendern und lesen (bis 4 Seiten), Foto → Zuschneiden → Lesen. Fortschritt mit „Abbrechen“ |
 | `places.js`, `map.js` | Ortssuche (Photon/Overpass, optional Google-Proxy), Fotos, Titelbilder; Leaflet-Karte |
 | `sheet.js` | Detailansicht, Bearbeiten, Löschen **mit Aufräumen** abhängiger Verweise, Dokumentanhänge |
 | `settings.js` | Einstellungen, Backup erstellen/prüfen/wiederherstellen, Beispieldaten |
@@ -103,14 +106,15 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 - **Wall-Clock-Zeiten**: Eine Reiseplanung arbeitet mit Orts­zeiten; Zeitzonenlogik wäre Fehlerquelle ohne Nutzen für den MVP.
 - **Karte ohne Offline-Kacheln**: Die Nutzungsbedingungen der OSM-Kachelserver verbieten Massen-Download; echte Offline-Karten gehören zu Version 2 (eigene Quelle nötig).
 
-## Ablauf „Rechnung einer Unterkunft einlesen“ (seit 6.1.0)
+## Ablauf „Dokument einlesen“ (seit 6.3.0; Vorgänger „Rechnung einlesen“ seit 6.1.0)
 
-1. Buchungen → Knopf „Rechnung einlesen (PDF)“. Die Dateiauswahl startet direkt aus dem Tippen (Safari verlangt das).
-2. `pdfText` (`bookings.js`) lädt pdf.js lokal, liest die ersten sechs Seiten und liefert Textteile mit Position. `layoutText` (`invoice.js`) macht daraus Zeilen, Spalten werden durch Tabulator getrennt.
-3. `parseInvoice` erkennt die Felder. Es ist eine **Heuristik** für typische deutsche und englische Rechnungen und Bestätigungen, keine KI und keine Garantie.
-4. Der Prüfdialog zeigt alle Felder vorbefüllt und nennt, was nicht erkannt wurde. Rahmendaten (Check-in/-out, Name, Preis …) werden hier vom Nutzer ergänzt oder korrigiert. Liest sich das PDF nicht (Scan, defekte Datei), bleiben die Felder leer, und das PDF wird trotzdem gespeichert.
-5. Beim Speichern entstehen **in einer Transaktion** (`db.putAll`): der Ort (Art „Unterkunft“; ein vorhandener Ort mit gleichem Namen oder gleicher Adresse wird wiederverwendet), die Buchung (Art „Unterkunft“, mit `placeId`), die automatischen Plan-Einträge (`mkItems`) und das Dokument. Eine schon vorhandene Buchung (gleiche Nummer oder gleicher Name am gleichen Check-in) führt zu einer Rückfrage.
-6. Die Position des Ortes wird danach wie bei jedem Ort online nachgeholt (`backfill`). Dabei gehen nur Name und Adresse hinaus, nie Rechnung, Preis oder Nummer.
+1. Buchungen oder Dokumente → Knopf „Dokument einlesen“ (`data-inv`). Die Dateiauswahl startet direkt aus dem Tippen (Safari verlangt das). Erlaubt sind PDF und Bilder.
+2. `readDoc` (`readdoc.js`): Ein **PDF mit Textebene** (mindestens 20 Zeichen) wird mit pdf.js gelesen; `layoutText` (`invoice.js`) macht aus den Textteilen Zeilen. Ein **Scan-PDF** wird Seite für Seite (bis 4) zu einem Bild gerendert und per Texterkennung gelesen. Ein **Foto** läuft zuerst durch das Zuschneideblatt (`crop.js`: Rahmen ziehen, links/rechts drehen, „Automatisch“, „Ganzes Bild“) und danach durch `readImage` (`ocr.js`).
+3. `readImage`: Bild aufbereiten (Graustufen, Kontrast, Hintergrund ausgleichen), Ausrichtung prüfen (liegt die Seite quer, werden 90° und 270° auf kleiner Auflösung verglichen, ebenso 180° bei zu wenig lesbaren Wörtern), Schräglage ab 0,4° begradigen, Tesseract (deutsche Sprachdaten, nur lokal) lesen lassen. Ergebnis: Text, mittlere Sicherheit, Hinweise („kaum Text erkannt“, „unscharf“, „unsicher gelesen“).
+4. `parseDocument` rät die **Art** und liest die Felder. Es ist eine **Heuristik**, keine KI und keine Garantie.
+5. Der Prüfdialog gehört zur Art (Unterkunft, Flug/Zug mit Segmenten, Mietwagen, Eintrittskarte, sonstiges Dokument) und zeigt alle Felder vorbefüllt. Das Feld „Art des Dokuments“ wechselt die Art; dann wird der Text neu gelesen (`importDoc`). Rahmendaten ergänzt oder korrigiert der Nutzer hier. Liest sich nichts, bleiben die Felder leer, und die Datei wird trotzdem gespeichert.
+6. Beim Speichern entstehen **in einer Transaktion** (`db.putAll`, `saveDoc`): bei Unterkünften der Ort (ein vorhandener Ort mit gleichem Namen oder gleicher Adresse wird wiederverwendet), die Buchung, die automatischen Plan-Einträge (`mkItems`) und das Dokument; sonstige Dokumente legen nur das Dokument an. Das Dokument trägt `kind` (Rechnung, Buchungsbestätigung, Ticket …), `date` und `text` (erkannter Text, wird im Reiter Dokumente durchsucht). Eine schon vorhandene Buchung (gleiche Nummer, oder gleicher Name bzw. gleiche erste Segmentnummer am gleichen Tag) führt zu einer Rückfrage.
+7. Die Position eines neuen Ortes wird danach wie bei jedem Ort online nachgeholt (`backfill`). Dabei gehen nur Name und Adresse hinaus, nie Dokument, Preis oder Nummer.
 
 ## Oberfläche: Icons, Zähler, Kacheln, Menüs (seit 6.2.0)
 

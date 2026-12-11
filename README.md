@@ -1,10 +1,10 @@
 # Reiseplaner – persönliche Reiseplanungs-App (PWA, iPhone-first)
 
-Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chronologischer Reiseplan mit Timeline, Buchungen mit Segmenten, Rechnungen von Unterkünften als PDF einlesen (auf dem Gerät), Orte (Suche, Ideen, Favoriten), Karte, Dokumente, wichtige Informationen, Kosten mit Währungen, Wetter, Kalender, Aufgaben, Packlisten, Erinnerungen, Backup/Wiederherstellung und PDF-Export. Seit 6.2.0 mit Icons, Zählern an den Reitern, einer Übersicht mit Kacheln (Buchungen, Kosten, Aufgaben, Dokumente), Status-Schildern und gebündelten Menüs.
+Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chronologischer Reiseplan mit Timeline, Buchungen mit Segmenten, Dokumente einlesen (Rechnungen, Flug-/Zug-/Mietwagen-Bestätigungen, Tickets; als PDF, Foto oder Scan, Texterkennung auf dem Gerät), Orte (Suche, Ideen, Favoriten), Karte, Dokumente, wichtige Informationen, Kosten mit Währungen, Wetter, Kalender, Aufgaben, Packlisten, Erinnerungen, Backup/Wiederherstellung und PDF-Export. Seit 6.2.0 mit Icons, Zählern an den Reitern, einer Übersicht mit Kacheln (Buchungen, Kosten, Aufgaben, Dokumente), Status-Schildern und gebündelten Menüs.
 
 **Alle Daten liegen lokal im Browser (IndexedDB) auf deinem Gerät.** Es gibt kein Benutzerkonto, keinen Server und keine Cloud. Deshalb sind regelmäßige Backups wichtig (siehe [Backup und Wiederherstellung](#backup-und-wiederherstellung)).
 
-Stand: Version 6.2.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs. Kein Framework, kein TypeScript, kein Bundler.
+Stand: Version 6.3.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs, Tesseract.js (lokal) für die Texterkennung von Fotos und Scans. Kein Framework, kein TypeScript, kein Bundler.
 
 > Wichtig vorab: Die App wurde in einer Linux-Umgebung mit Chrome getestet (Unit- und End-to-End-Tests, siehe `docs/TESTBERICHT.md`). **Ein Test auf echtem iPhone-Safari steht noch aus.** Bitte nach der Installation die Checkliste unter [iPhone-Test](#iphone-test-checkliste) durchgehen.
 
@@ -42,9 +42,9 @@ Die App selbst braucht **keinen** API-Schlüssel.
 npm ci
 ```
 
-`npm ci` installiert exakt die Versionen aus `package-lock.json` (Laufzeit: Leaflet 1.9.4 und pdf.js 6.5.438; Entwicklung: fake-indexeddb, playwright-core). Playwright lädt dabei **keine** Browser herunter, es wird dein installiertes Chrome verwendet.
+`npm ci` installiert exakt die Versionen aus `package-lock.json` (Laufzeit: Leaflet 1.9.4, pdf.js 6.5.438 und Tesseract.js 7.0.0 samt Kern und deutschen Sprachdaten; Entwicklung: fake-indexeddb, playwright-core). Playwright lädt dabei **keine** Browser herunter, es wird dein installiertes Chrome verwendet.
 
-Leaflet und pdf.js (Legacy-Build für ältere Safari-Versionen, nur Hauptbibliothek und Worker) werden nach `vendor/leaflet/` bzw. `vendor/pdfjs/` kopiert, damit die App ohne CDN und offline läuft. Die Ordner liegen bereits im Projekt. Willst du sie neu erzeugen: `npm run vendor`. Die Datei `.npmrc` (`omit=optional`) verhindert, dass pdf.js ein natives Canvas-Paket mitinstalliert, das nur für Node gedacht ist und hier nicht gebraucht wird.
+Leaflet und pdf.js (Legacy-Build für ältere Safari-Versionen, nur Hauptbibliothek und Worker) werden nach `vendor/leaflet/` bzw. `vendor/pdfjs/` kopiert, damit die App ohne CDN und offline läuft. Tesseract.js (Worker, Kern mit und ohne SIMD, deutsche Sprachdaten, zusammen ca. 7 MB) liegt in `vendor/tesseract/`. Die Ordner liegen bereits im Projekt. Willst du sie neu erzeugen: `npm run vendor`. Die Datei `.npmrc` (`omit=optional`) verhindert, dass pdf.js ein natives Canvas-Paket mitinstalliert, das nur für Node gedacht ist und hier nicht gebraucht wird.
 
 ## Lokale Konfiguration
 
@@ -128,7 +128,9 @@ Das war in dieser Umgebung nicht möglich. Bitte einmal prüfen:
 - [ ] Flugmodus an, App neu starten: Reisen, Plan, Dokumente und Infos sind da
 - [ ] Reise anlegen, Ort suchen, einplanen; Buchung mit zwei Segmenten
 - [ ] PDF/Foto als Dokument anhängen und im Flugmodus öffnen
-- [ ] Buchungen → „Rechnung einlesen (PDF)“: Rechnung wählen, Felder prüfen, speichern; danach auch im Flugmodus wiederholen (pdf.js und sein Worker laufen auf Safari noch ungetestet)
+- [ ] Buchungen → „Dokument einlesen“: PDF mit Text wählen, Felder prüfen, speichern; danach auch im Flugmodus wiederholen (pdf.js und sein Worker laufen auf Safari noch ungetestet)
+- [ ] „Dokument einlesen“ mit Foto (Kamera oder Fotos) einer Rechnung: Zuschneideblatt (Rahmen ziehen, Drehen, Automatisch), Lesen, Prüfdialog, Speichern; auch im Flugmodus. Prüfen: Dauer pro Seite, ob die Seite bei einem großen Foto neu lädt (Speicher), ob die Texterkennung auf Safari startet (WebAssembly, Worker; ohne SIMD wird der einfache Kern geladen)
+- [ ] „Dokument einlesen“ mit Scan-PDF (nur Bild), Flug-/Zug-/Mietwagen-Bestätigung und Eintrittskarte; „Art des Dokuments“ im Prüfdialog wechseln; sonstiges Dokument ablegen und im Reiter Dokumente über den erkannten Text suchen
 - [ ] Backup erstellen (Teilen-Dialog → „In Dateien sichern“) und mit einer zweiten Installation wiederherstellen
 - [ ] Karte (online), Wetter, Kurse
 - [ ] Hell/Dunkel, Tastatur verdeckt keine Eingabefelder, Dialoge lassen sich bedienen
@@ -155,7 +157,7 @@ Inhalt: alle Reisen, Stationen, Plan-Einträge, Buchungen samt Segmenten, Orte, 
 
 ## Externe APIs und ihre Konfiguration
 
-Die App kontaktiert nur diese Dienste, und nur online. Gesendet werden ausschließlich Suchbegriffe, Orts-/Stationsnamen, Koordinaten oder Währungscodes, **nie** Buchungen, Dokumente, Notizen, Infos oder Preise. Rechnungen werden nur auf dem Gerät gelesen; für die Position der Unterkunft werden anschließend ihr Name und ihre Adresse wie bei jedem Ort gesucht. Ohne Internet funktioniert alles Gespeicherte weiter.
+Die App kontaktiert nur diese Dienste, und nur online. Gesendet werden ausschließlich Suchbegriffe, Orts-/Stationsnamen, Koordinaten oder Währungscodes, **nie** Buchungen, Dokumente, Notizen, Infos oder Preise. Dokumente (PDF, Foto, Scan) werden nur auf dem Gerät gelesen, auch die Texterkennung läuft lokal (Tesseract wird nur mit lokalen Pfaden gestartet); für die Position der Unterkunft werden anschließend ihr Name und ihre Adresse wie bei jedem Ort gesucht. Ohne Internet funktioniert alles Gespeicherte weiter.
 
 | Dienst | Zweck | Gesendet | Schlüssel? | Hinweise |
 |---|---|---|---|---|
@@ -195,7 +197,12 @@ index.html, manifest.webmanifest, sw.js, style.css, icon-*.png   PWA-Hülle
 app.js          Einstiegspunkt: Router, Startseite, Kalender, Start
 tabs.js         Reise-Ansicht und Reiter (Übersicht, Orte, Infos, Aufgaben, Packliste, Notizen, Kosten …)
 plan.js         Reiseplan (kompakt/Timeline, Stationsgruppen) und Plan-Formular
-bookings.js     Buchungen mit Segmenten, Erzeugung der Plan-Einträge, Rechnung einlesen (PDF lesen, Prüfdialog, Speichern)
+bookings.js     Buchungen mit Segmenten, Erzeugung der Plan-Einträge, „Dokument einlesen“ (Prüfdialoge je Art, Speichern in einer Transaktion)
+readdoc.js      Dokument lesen: PDF-Text (pdf.js), Scan-PDF und Foto per Texterkennung, Fortschrittsdialog
+ocr.js          Bildaufbereitung im Browser und Tesseract (lokal, Worker pro Lesevorgang)
+crop.js         Zuschneideblatt (Rahmen, Drehen, Automatisch)
+imgprep.js      reine Bildverarbeitung (Grau, Kontrast, Hintergrund, Schärfe, Schräglage, Rahmen)
+docparse.js     reine Erkennung der Art (Unterkunft, Flug, Zug, Mietwagen, Ticket, sonstig) und der Felder
 invoice.js      reine Erkennung von Unterkunft, Adresse, Daten, Betrag und Nummer aus dem Rechnungstext
 places.js       Ortssuche (OSM/Google), Fotos, Titelbild-Auswahl
 map.js          Karte (Leaflet)
@@ -213,6 +220,7 @@ backup.js       Backup-Format, Verschlüsselung, Prüfung
 worker.js, wrangler.toml, .env.example   optionaler Google-Proxy
 vendor/leaflet/ Leaflet 1.9.4 (BSD-2-Clause, Lizenz liegt bei)
 vendor/pdfjs/   pdf.js 6.5.438, Legacy-Build (Apache-2.0, Lizenz liegt bei)
+vendor/tesseract/  Tesseract.js 7.0.0, Kern 7.0.0 (nur LSTM) und deutsche Sprachdaten (Apache-2.0, Lizenzen und Hinweis liegen bei)
 scripts/        dev.mjs, build.mjs, check.mjs, vendor.mjs, test.mjs, sw-stamp.mjs
 tests/unit/     Unit-Tests (Node)       tests/e2e/   Browser-Tests (Chrome)
 docs/           Architektur, Datenmodell, Einschränkungen, Testbericht, Anforderungsabdeckung
@@ -235,7 +243,7 @@ Die vollständige Liste mit Begründungen steht in [`docs/EINSCHRAENKUNGEN.md`](
 
 ## Nicht umgesetzt (Version 2 und später)
 
-Bewusst **nicht** Teil des MVP und nicht implementiert: Import von Buchungsbestätigungen per E-Mail, Texterkennung (OCR) für Fotos und Scans (Rechnungen als PDF mit Text werden seit 6.1.0 gelesen), Offline-Karten und Routing, automatische Reisezeitberechnung, Budgetplanung/Soll-Ist, bidirektionale Kalendersynchronisation, Mehrgeräte-Sync, Konten/Zusammenarbeit, echte Push-Benachrichtigungen über einen Server, Optimierung von Tagesrouten. Details: `docs/EINSCHRAENKUNGEN.md`.
+Bewusst **nicht** Teil des MVP und nicht implementiert: Import von Buchungsbestätigungen per E-Mail, Handschrift und Cloud-Texterkennung (Fotos und Scans werden seit 6.3.0 auf dem Gerät gelesen), Offline-Karten und Routing, automatische Reisezeitberechnung, Budgetplanung/Soll-Ist, bidirektionale Kalendersynchronisation, Mehrgeräte-Sync, Konten/Zusammenarbeit, echte Push-Benachrichtigungen über einen Server, Optimierung von Tagesrouten. Details: `docs/EINSCHRAENKUNGEN.md`.
 
 ## Weitere Dokumentation
 
@@ -247,4 +255,4 @@ Bewusst **nicht** Teil des MVP und nicht implementiert: Import von Buchungsbest�
 
 ## Lizenzen
 
-Leaflet: BSD-2-Clause (`vendor/leaflet/LICENSE`). pdf.js: Apache-2.0 (`vendor/pdfjs/LICENSE`). Kartendaten und Ortssuche: © OpenStreetMap-Mitwirkende (ODbL). Fotos aus Wikimedia Commons stehen unter den jeweiligen Lizenzen (Link zur Quelle in der App). Für den Code dieses Projekts ist keine Lizenz festgelegt; Rechte und Nutzung liegen beim Auftraggeber.
+Leaflet: BSD-2-Clause (`vendor/leaflet/LICENSE`). pdf.js: Apache-2.0 (`vendor/pdfjs/LICENSE`). Tesseract.js, Tesseract-Kern und die deutschen Sprachdaten (`tessdata_best`): Apache-2.0 (`vendor/tesseract/`). Kartendaten und Ortssuche: © OpenStreetMap-Mitwirkende (ODbL). Fotos aus Wikimedia Commons stehen unter den jeweiligen Lizenzen (Link zur Quelle in der App). Für den Code dieses Projekts ist keine Lizenz festgelegt; Rechte und Nutzung liegen beim Auftraggeber.

@@ -18,7 +18,7 @@ export function layoutText(pages){
   out.push('')}
  return out.join('\n')}
 
-const norm=t=>String(t||'').replace(/[   ]/g,' ').replace(/[​-‍­﻿]/g,'').replace(/[‐-―−]/g,'-').replace(/\r\n?/g,'\n');
+export const norm=t=>String(t||'').replace(/[   ]/g,' ').replace(/[​-‍­﻿]/g,'').replace(/[‐-―−]/g,'-').replace(/\r\n?/g,'\n');
 
 // ---------------------------------------------------------------- Daten
 const MON='Jan(?:uar|uary)?|Feb(?:ruar|ruary)?|M(?:ä|ae)rz|Mrz|Mar(?:ch)?|Apr(?:il)?|Mai|May|Jun[ie]?|Jul[iy]?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Okt(?:ober)?|Oct(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|Dec(?:ember)?';
@@ -49,7 +49,7 @@ const labels=l=>LAB.flatMap(([k,re])=>[...l.matchAll(re)].map(m=>({i:m.index,e:m
 
 const TM=/(?<![\d.:])(?:([01]?\d|2[0-3])[:.]([0-5]\d)(?=\s?Uhr)|([01]?\d|2[0-3]):([0-5]\d)(?![\d:])|([01]?\d|2[0-3])\s?Uhr)/i;
 const tmv=m=>m[1]!=null?`${p2(m[1])}:${m[2]}`:m[3]!=null?`${p2(m[3])}:${m[4]}`:m[5]!=null?`${p2(m[5])}:00`:'';
-const tm=s=>{const m=TM.exec(s);return m?tmv(m):''};
+export const tm=s=>{const m=TM.exec(s);return m?tmv(m):''};
 const DT=/(?<![\d])\d{1,2}\.\s?\d{1,2}\.(?:\s?\d{2,4})?/g;
 /** Anreise/Abreise (JJJJ-MM-TT) und Uhrzeiten aus dem Text; nights = genannte Nächte (0 = keine). */
 export function stay(text){
@@ -151,7 +151,7 @@ export function place(text){
  if(!r.address){
   const cand=[];
   for(let i=0;i<ln.length;i++){
-   const a=ln[i+1]!=null?addr(ln[i],ln[i+1]):'';if(a){cand.push({a,i});continue}
+   const nl=ln[i]?ln.slice(i+1,i+4).find(l=>l):'',a=nl?addr(ln[i],nl):'';if(a){cand.push({a,i});continue}
    if(ST2.test(ln[i])&&/\b\d{4,6}\b/.test(ln[i])){cand.push({a:ln[i],i});continue}
    const p=parts(ln[i]),z=p.findIndex(x=>ZIP.test(x)||ZIP2.test(x));
    if(p.length>=2&&z>0&&(ST1.test(p[z-1])||ST2.test(p[z-1]))){cand.push({a:`${p[z-1]}, ${p[z]}`,i});continue}
@@ -166,9 +166,9 @@ export function place(text){
  return r}
 
 // ---------------------------------------------------------------- Nummern, Zahlstatus
-const REFB=/\b(?:buchungs?(?:nummer|-?nr\.?|code|referenz|-?id)|miet-?vertrags?(?:nummer|-?nr\.?)|mietvertrag\s*(?:nr\.?|nummer)|vertrags?(?:nummer|-?nr\.?)|auftrags?(?:nummer|-?nr\.?)|vorgangs?(?:nummer|-?nr\.?)|(?:reservation|reservierung|booking|buchung)(?=\s*[:#])|reservierungs?(?:nummer|-?nr\.?|code)|reservation\s*(?:number|no\.?|code|id)|booking\s*(?:number|no\.?|ref(?:erence)?|code|id)|confirmation\s*(?:number|no\.?|code)|best[äa]tigungs?(?:nummer|code)|res\.?\s?-?nr\.?)/;
+export const REFB=/\b(?:buchungs?(?:nummer|-?nr\.?|code|referenz|-?id)|miet-?vertrags?(?:nummer|-?nr\.?)|mietvertrag\s*(?:nr\.?|nummer)|vertrags?(?:nummer|-?nr\.?)|auftrags?(?:nummer|-?nr\.?)|vorgangs?(?:nummer|-?nr\.?)|(?:reservation|reservierung|booking|buchung)(?=\s*[:#])|reservierungs?(?:nummer|-?nr\.?|code)|reservation\s*(?:number|no\.?|code|id)|booking\s*(?:number|no\.?|ref(?:erence)?|code|id)|confirmation\s*(?:number|no\.?|code)|best[äa]tigungs?(?:nummer|code)|res\.?\s?-?nr\.?)/;
 const REFI=/(?:rechnungs?(?:nummer|-?nr\.?)|rechnung\s*(?:nr\.?|no\.?|number)|invoice\s*(?:number|no\.?|nr\.?|#)|belegnummer|beleg-?nr\.?)/;
-const refOf=(text,re)=>{
+export const refOf=(text,re)=>{
  const rx=new RegExp(re.source+'\\s*[:#.]?[ \\t]*\\n?[ \\t]*([A-Z0-9][A-Z0-9\\-/.]{2,24})','gi');
  for(const m of text.matchAll(rx)){const v=m[1].replace(/[.\-/]+$/,'');if(/\d/.test(v)&&!findDates(v).length&&v.length>=3)return v}
  return''};

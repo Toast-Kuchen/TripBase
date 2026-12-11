@@ -4,7 +4,7 @@ import*as L from './lib.js';
 import{$,esc,httpUrl,fd,fdw,rows,S,cost,toast,form,pick,card,fab,route,saveFile,applyTheme,ic,menu,sum,bdg}from './ui.js';
 import{typeIc,badgeIc,TYPE_IC}from './icons.js';
 import{planTab,addToPlan}from './plan.js';
-import{bookTab,BT,bookingForm,importInvoice,bdate}from './bookings.js';
+import{bookTab,BT,bookingForm,importDoc,bdate}from './bookings.js';
 import{sheet,edit,taskForm,stationForm,infoForm,attachDoc,INFO_CATS}from './sheet.js';
 import{mapTab}from './map.js';
 import{searchPlace,photoUrl,backfill,coverPicker,coverCandidates,setCover}from './places.js';
@@ -69,7 +69,7 @@ async function tcClick(e){
  const c=e.target.closest('[data-c]');
  if(c){const[s,i]=c.dataset.c.split(':'),r=await D.get(s,i);r.done=c.checked;await D.put(s,r);return route()}
  if(e.target.closest('[data-fab]'))return add();
- if(e.target.closest('[data-inv]'))return importInvoice(S.trip);
+ if(e.target.closest('[data-inv]'))return importDoc(S.trip);
  const nd=e.target.closest('[data-nd]');if(nd){if(confirm('Notiz löschen?')){await D.del('notes',nd.dataset.nd);route()}return}
  const k=e.target.closest('[data-k]');if(!k||e.target.closest('a'))return;
  if(k.dataset.k==='note')return edit('note',await D.get('notes',k.dataset.id),S.trip);
@@ -108,7 +108,7 @@ async function ovTab(c,t){
  const paidN=act.filter(b=>b.paid).length,late=open.filter(x=>x.due&&x.due<today).length;
  const tile=(h,i,l,v,s2,w)=>`<a class="tile${w?' wn':''}" href="#/trip/${t.id}/${h}"><span class="tlab">${ic(i,16)} ${l}</span><b>${v}</b><span class="mut">${s2}</span></a>`;
  const tiles='<div class="tiles">'
-  +tile('bookings','ticket','Buchungen',act.length?`${cnt('bestätigt')} von ${act.length} bestätigt`:'noch keine',act.length?(unpaid?`${unpaid} unbezahlt`:'alles bezahlt'):'Rechnung einlesen möglich')
+  +tile('bookings','ticket','Buchungen',act.length?`${cnt('bestätigt')} von ${act.length} bestätigt`:'noch keine',act.length?(unpaid?`${unpaid} unbezahlt`:'alles bezahlt'):'Dokument einlesen möglich')
   +tile('costs','coins','Kosten',esc(costTxt(bk))||'–',act.length?`bezahlt ${paidN} von ${act.length}`:'ohne Preise')
   +tile('tasks','checks','Aufgaben',open.length?`${open.length} offen`:'alles erledigt',open.length?(late?`${late} überfällig`:open[0].due?'nächste: '+fd(open[0].due):'ohne Termin'):'nichts zu tun',late)
   +tile('docs','clip','Dokumente',String(dc.length),dc.length?'offline verfügbar':'PDF und Bilder')+'</div>';
@@ -147,8 +147,11 @@ TABS.places=async(c,t)=>{
 // ---------------------------------------------------------------- Dokumente
 TABS.docs=async(c,t)=>{
  const[dc,bk]=await Promise.all([rows('docs',t.id),rows('bookings',t.id)]);
- const where=d=>{const b=bk.find(x=>x.id===d.bookingId),s=b?.segs?.find(x=>x.id===d.segId);return b?esc(b.title)+(s?` › ${esc(s.from)} → ${esc(s.to)}`:''):'Reise'};
- c.innerHTML='<h2>Dokumente</h2>'+(dc.length?sum(`${dc.length} ${dc.length===1?'Dokument':'Dokumente'}`,Math.max(1,Math.round(dc.reduce((a,d)=>a+(d.blob?.size||0),0)/1024))+' KB offline gespeichert'):'')+(dc.map(d=>card('doc',d.id,esc(d.name),`${where(d)} · ${Math.round((d.blob?.size||0)/1024)} KB`,`<span class="tic">${ic(/^image\//.test(d.type||d.blob?.type||'')?'img':'note')}</span>`)).join('')||'<p class="mut">Noch keine Dokumente (PDF, Bilder). Sie bleiben offline verfügbar. Tippe auf +, um eines hinzuzufügen.</p>')+fab};
+ const wr=d=>{const b=bk.find(x=>x.id===d.bookingId),s=b?.segs?.find(x=>x.id===d.segId);return b?b.title+(s?` › ${s.from} → ${s.to}`:''):'Reise'},kb=d=>Math.round((d.blob?.size||0)/1024)+' KB';
+ c.innerHTML=`<div class="row"><div><h2 style="margin:.2em 0 0">Dokumente</h2></div><button class="sm" data-inv>${ic('scan',18)} Dokument einlesen</button></div>`+(dc.length?sum(`${dc.length} ${dc.length===1?'Dokument':'Dokumente'}`,Math.max(1,Math.round(dc.reduce((a,d)=>a+(d.blob?.size||0),0)/1024))+' KB offline gespeichert'):'')
+  +(dc.length?'<input type="search" id="dsq" placeholder="Suchen (Name, Art, erkannter Text) …" aria-label="Dokumente durchsuchen">':'')
+  +'<div id="dl">'+(dc.map(d=>`<div data-s="${esc(((d.name||'')+' '+(d.kind||'')+' '+wr(d)+' '+(d.text||'')).toLowerCase())}">${card('doc',d.id,esc(d.name),esc([d.kind,d.date?fd(d.date):'',wr(d),kb(d)].filter(Boolean).join(' · ')),`<span class="tic">${ic(/^image\//.test(d.type||d.blob?.type||'')?'img':'note')}</span>`)}</div>`).join('')||'<p class="mut">Noch keine Dokumente (PDF, Bilder). Sie bleiben offline verfügbar. Tippe auf „Dokument einlesen“, um Rechnungen, Bestätigungen oder Tickets zu lesen, oder auf +, um eines nur abzulegen.</p>')+'</div>'+fab;
+ const q=$('#dsq');if(q)q.oninput=()=>{const v=q.value.trim().toLowerCase();c.querySelectorAll('#dl>[data-s]').forEach(e=>e.style.display=!v||e.dataset.s.includes(v)?'':'none')}};
 
 // ---------------------------------------------------------------- Infos (mit Suche)
 TABS.infos=async(c,t)=>{

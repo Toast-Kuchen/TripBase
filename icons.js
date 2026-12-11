@@ -54,7 +54,13 @@ const P={
  lock:p('M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3'),
  sun:p('M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4'),
  undo:p('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'),
- tag:p('M3 12V4h8l10 10-8 8zM7.5 8h.01')
+ tag:p('M3 12V4h8l10 10-8 8zM7.5 8h.01'),
+ rotr:p('M20 4v5h-5M19.4 9A8 8 0 1 0 20 13'),
+ rotl:p('M4 4v5h5M4.6 9A8 8 0 1 1 4 13'),
+ crop:p('M7 3v14h14M3 7h14v14'),
+ wand:p('M4 20L15 9M13 7l4 4M8 3v3M6.5 4.5h3M19 14v3M17.5 15.5h3'),
+ scan:p('M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5'),
+ full:p('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')
 };
 /** Icon als Inline-SVG (Größe in px). Unbekannte Namen zeigen ein Etikett statt eines Fehlers. */
 export const ic=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||P.tag}</svg>`;

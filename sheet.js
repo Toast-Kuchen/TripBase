@@ -6,6 +6,7 @@ import{typeIc}from './icons.js';
 import{geocode,photoUrl,ownPhotoInput}from './places.js';
 import{itemForm}from './plan.js';
 import{bookingForm}from './bookings.js';
+import{DOC_KINDS}from './docparse.js';
 
 /** Aktionsknopf der Icon-Leiste im Detailblatt. */
 const ab=(a,i,l,c='')=>`<button${c?` class="${c}"`:''} data-a="${a}">${ic(i,20)}<span>${l}</span></button>`;
@@ -49,7 +50,7 @@ async function edit(kind,r,t){
  else if(kind==='pack'){const o=await form('Packstück',[{k:'title',l:'Gegenstand',r:1},{k:'cat',l:'Kategorie'},{k:'done',l:'eingepackt',t:'checkbox'}],r);if(o)await D.put('packing',o)}
  else if(kind==='info')await infoForm(t,r);
  else if(kind==='doc'){
-  const bks=await rows('bookings',t.id),bk=bks.find(b=>b.id===r.bookingId),o=await form('Dokument',[{k:'name',l:'Name',r:1},{k:'bookingId',l:'Zu Buchung (optional)',t:'select',o:[['','— nur zur Reise —'],...bks.map(b=>[b.id,b.title])]},
+  const bks=await rows('bookings',t.id),bk=bks.find(b=>b.id===r.bookingId),o=await form('Dokument',[{k:'name',l:'Name',r:1},{k:'kind',l:'Art',t:'select',o:[['','— keine Angabe —'],...DOC_KINDS]},{k:'date',l:'Datum des Dokuments',t:'date'},{k:'bookingId',l:'Zu Buchung (optional)',t:'select',o:[['','— nur zur Reise —'],...bks.map(b=>[b.id,b.title])]},
    {k:'segId',l:'Zu Segment (optional)',t:'select',o:[['','— ganze Buchung —'],...(bk?.segs||[]).map(s=>[s.id,`${s.from||'?'} → ${s.to||'?'} ${fd(s.date)}`])]}],r);
   if(o){if(!o.bookingId)o.segId='';await D.put('docs',o)}}
  else if(kind==='note'){const o=await form('Notiz',[{k:'text',l:'Text',t:'textarea',r:1}],r);if(o)await D.put('notes',o)}
@@ -120,8 +121,10 @@ export async function sheet(kind,id){
  if(kind==='doc'){
   const bk=bks.find(x=>x.id===r.bookingId),sg=bk?.segs?.find(s=>s.id===r.segId);
   b=(bk?`<div>Buchung: ${link('booking',bk.id,bk.title)}</div>`:'')+(sg?`<div class="mut">Segment: ${esc(sg.from)} → ${esc(sg.to)}</div>`:'');
+  if(r.kind||r.date)b+=`<div class="mut">${esc([r.kind,r.date?fd(r.date):''].filter(Boolean).join(' · '))}</div>`;
   if(r.blob){docUrl=URL.createObjectURL(r.blob);
    b+=(/^image\//.test(r.type||r.blob.type)?`<img class="ph" src="${docUrl}" alt="">`:'')+`<div class="row w" style="margin-top:8px"><a class="btn pri" href="${docUrl}" target="_blank" rel="noopener">Öffnen</a><a class="btn" href="${docUrl}" download="${esc(r.name)}">Speichern</a></div><div class="mut">${Math.round((r.blob.size||0)/1024)} KB · offline verfügbar</div>`}
+  if(r.text)b+=`<details class="dtx"><summary>Erkannter Text (durchsuchbar)</summary><pre>${esc(r.text)}</pre></details>`;
   btn=ab('edit','pencil','Umbenennen')+ab('del','trash','Löschen','dng')}
  const nb=['place','item','booking','station'].includes(kind)?`<h2>Notizen</h2>${notes.map(n=>`<div class="card"><div style="white-space:pre-wrap">${esc(n.text)}</div><div class="row mut"><span>${new Date(n.created).toLocaleDateString('de-DE')}</span><button data-a="nd:${n.id}" aria-label="Notiz löschen">✕</button></div></div>`).join('')}<textarea id="nt" rows="2" placeholder="Notiz hierzu …"></textarea><button class="pri" data-a="na" style="margin-top:6px">Notiz speichern</button>`:'';
  const hi=kind==='booking'||kind==='item'?typeIc(r.type,22):kind==='place'?typeIc(r.kind||'Sonstiges',22):'';
