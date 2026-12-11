@@ -17,7 +17,7 @@ button,.btn{font:inherit;min-height:44px;padding:0 16px;border-radius:12px;borde
 .tabs a.on{background:var(--deep);color:#fff;border-color:var(--deep)}
 #nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 #nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.74rem;padding:8px 2px 6px;color:var(--mut);text-decoration:none}#nav a.on{color:var(--acc);font-weight:700}
-dialog{border:0;padding:16px;width:100%;max-width:560px;max-height:88vh;overflow:auto;margin:auto auto 0;border-radius:20px 20px 0 0;background:var(--card);color:var(--ink)}
+dialog{border:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));width:100%;max-width:560px;max-height:calc(100% - 16px - env(safe-area-inset-top));overflow:auto;overscroll-behavior:contain;margin:auto auto 0;border-radius:20px 20px 0 0;background:var(--card);color:var(--ink)}
 @media(min-width:700px){dialog{margin:auto;border-radius:20px}}dialog::backdrop{background:#0008}
 label{display:block;margin:8px 0;font-size:.9rem;color:var(--mut)}
 input,select,textarea,.pk{width:100%;font:inherit;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:left}
@@ -34,7 +34,7 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px}.chk{display:flex;ga
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.cal div{padding:9px 0;border-radius:8px;font-size:.9rem}
 .cal .tr{background:var(--acc);color:#fff}.cal .ev2{font-weight:800;text-decoration:underline}.cal .ov2{outline:2px solid var(--warn)}.cal .h{color:var(--mut);font-size:.8rem}
 
-dialog{max-height:88vh;overflow:auto}.fg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ph{width:100%;max-height:200px;object-fit:cover;border-radius:12px;margin:6px 0}
+dialog{max-height:calc(100% - 16px - env(safe-area-inset-top));overflow:auto}.fg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ph{width:100%;max-height:200px;object-fit:cover;border-radius:12px;margin:6px 0}
 .th{width:56px;height:56px;border-radius:10px;object-fit:cover}.ci{width:48%;margin:1%;border-radius:10px;cursor:pointer}.gap{text-align:center;font-size:.85rem}
 .opt{display:block;width:100%;text-align:left;margin:4px 0;height:auto;padding:10px 12px}h3{margin:.9em 0 .2em;font-size:1rem}.seg{background:var(--bg)}
 .dw{display:flex;gap:6px}.dw input{flex:1;min-width:0}.dw button{min-width:44px;padding:0}.ib{min-width:44px;padding:0}

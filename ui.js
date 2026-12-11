@@ -29,7 +29,9 @@ export const toast=m=>{const t=$('#toast');t.textContent=m;t.className='on';setT
 /** Dauerhafte, sichtbare Fehlermeldung (z. B. Speicher voll). */
 export function showErr(msg){let e=$('#err');if(!e){e=document.createElement('div');e.id='err';e.setAttribute('role','alert');document.body.append(e)}
  e.innerHTML=`<span>${esc(msg)}</span><button aria-label="Schließen">✕</button>`;e.onclick=ev=>{if(ev.target.tagName==='BUTTON')e.remove()}}
-export const dbErrMsg=e=>e?.name==='QuotaExceededError'?'Speicher voll: Die Änderung wurde NICHT gespeichert. Bitte ein Backup erstellen und Platz schaffen.':'Speichern fehlgeschlagen: '+(e?.message||e)+'. Die Änderung wurde eventuell nicht gespeichert.';
+export const dbErrMsg=e=>e?.name==='QuotaExceededError'?'Speicher voll: Die Änderung wurde NICHT gespeichert. Bitte ein Backup erstellen und Platz schaffen.':'Speichern fehlgeschlagen: '+(e?.name&&e.name!=='Error'?e.name+' – ':'')+(e?.message||e)+'. Die Änderung wurde eventuell nicht gespeichert.';
+/** Datei in den Arbeitsspeicher kopieren. Safari verliert manchmal den Bezug zu Dateien aus der Auswahl (Foto, iCloud); eine Datei aus dem Speicher lässt sich sicher in IndexedDB ablegen. */
+export const memFile=async f=>new File([await f.arrayBuffer()],f.name||'Dokument',{type:f.type||'',lastModified:f.lastModified||Date.now()});
 export const rd=b=>new Promise(r=>{const f=new FileReader;f.onload=()=>r(f.result);f.readAsDataURL(b)});
 /** Datei speichern: Teilen-Dialog (iOS) wenn möglich, sonst Download. */
 export async function saveFile(blob,name){

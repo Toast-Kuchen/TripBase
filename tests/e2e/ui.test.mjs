@@ -76,6 +76,17 @@ describe('Oberfläche: Icons, Zähler, Kacheln, Menüs',()=>{
   await tab('bookings');await page.click('[data-fab]');await page.waitForSelector('#dlg2[open] .opt');
   assert.equal(await page.locator('#dlg2 .opt[data-i] svg').count(),11);await closeDlg()});
 
+ it('Hohe Formulare passen in den sichtbaren Bereich und lassen sich bis zum Speichern scrollen (iPhone-Safari schnitt oben ab)',async()=>{
+  const vs=page.viewportSize();await page.setViewportSize({width:390,height:520});
+  try{await tab('bookings');await page.click('[data-fab]');await page.waitForSelector('#dlg2[open] .opt');
+   await page.locator('#dlg2[open] .opt',{hasText:'Unterkunft'}).first().click();await page.waitForSelector('#dlg[open] [name=title]');
+   const g=()=>page.evaluate(()=>{const d=document.querySelector('#dlg[open]'),r=d.getBoundingClientRect(),b=d.querySelector('button.pri[value=ok]').getBoundingClientRect();return{top:r.top,bottom:r.bottom,h:innerHeight,sh:d.scrollHeight,ch:d.clientHeight,st:d.scrollTop,bb:b.bottom}});
+   let m=await g();ok(m.top>=0,'Oberkante sichtbar: '+JSON.stringify(m));ok(m.bottom<=m.h+1,'Unterkante sichtbar: '+JSON.stringify(m));ok(m.sh>m.ch,'Formular ist höher als das Blatt und scrollt: '+JSON.stringify(m));
+   await page.evaluate(()=>{const d=document.querySelector('#dlg[open]');d.scrollTop=d.scrollHeight});
+   m=await g();ok(m.bb<=m.h+1,'Speichern-Knopf nach dem Scrollen sichtbar: '+JSON.stringify(m));
+   await page.evaluate(()=>{document.querySelector('#dlg[open]').scrollTop=0});m=await g();assert.equal(m.st,0);ok(m.top>=0)}
+  finally{await closeDlg();await page.setViewportSize(vs)}});
+
  it('Mehr: Karten mit Zusammenfassung, Kosten stimmen mit der Übersicht',async()=>{
   await tab('more');
   const t=(await page.locator('.card.mr').allInnerTexts()).join('|').replace(/\s+/g,' ');

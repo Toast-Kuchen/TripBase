@@ -84,3 +84,10 @@ test('Backups im Schema 2 mit altem „note“-Feld: Notiz wird übernommen, Ein
  assert.equal(input.items[0].note,'früh da sein','Eingabe wird nicht verändert');
  assert.equal(d.places[0].note,'  ','leere Notizen erzeugen nichts');
  assert.equal(D.upgradeData(input,3).notes.length,0,'ab Schema 3 wird nichts mehr umgewandelt')});
+
+test('errOf: nimmt den Fehler der Anfrage, sonst den der Transaktion, sonst einen Standardfehler', () => {
+ const req=new Error('Blob nicht lesbar'),tr=new Error('abgebrochen');
+ assert.equal(D.errOf({target:{error:req}},{error:null}),req,'Anfragefehler: t.error ist an dieser Stelle noch leer');
+ assert.equal(D.errOf({target:{error:null}},{error:tr}),tr);
+ assert.equal(D.errOf(undefined,{error:tr}),tr);
+ assert.equal(D.errOf({target:{}},{error:null}).message,'Datenbankfehler')});

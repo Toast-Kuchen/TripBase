@@ -57,9 +57,12 @@ export function open(){return _db||(_db=new Promise((res,rej)=>{const r=indexedD
  r.onerror=()=>{_db=null;rej(r.error)};r.onblocked=()=>report(new Error('Datenbank blockiert: bitte andere Tabs der App schließen.'))}))}
 export function close(){return _db?_db.then(d=>d.close()).catch(()=>{}).then(()=>{_db=null}):Promise.resolve()}
 
+// Echte Fehlerursache: Bei einem Fehler einer Anfrage (z. B. Blob nicht lesbar, Speicher voll) ist t.error noch leer, der Fehler steckt im Ereignis (ev.target.error).
+export const errOf=(ev,t)=>ev?.target?.error||t?.error||new Error('Datenbankfehler');
+
 // Führt f(objectStore, transaction) in einer Transaktion aus und liefert das Ergebnis des zurückgegebenen Requests.
 const tx=async(s,m,f)=>{const db=await open();return new Promise((res,rej)=>{let done=false;
- const fail=t=>()=>{if(done)return;done=true;const e=t.error||new Error('Datenbankfehler');if(m==='readwrite')report(e);rej(e)};
+ const fail=t=>ev=>{if(done)return;done=true;const e=errOf(ev,t);if(m==='readwrite')report(e);rej(e)};
  try{const t=db.transaction(s,m),o=t.objectStore(Array.isArray(s)?s[0]:s),q=f(o,t);
   t.oncomplete=()=>{done=true;res(q?.result)};t.onerror=fail(t);t.onabort=fail(t)}
  catch(e){if(m==='readwrite')report(e);rej(e)}})};
@@ -73,7 +76,7 @@ export const clear=s=>tx(s,'readwrite',o=>o.clear());
 
 // Mehrere Stores in EINER Transaktion: entweder alles oder nichts.
 const multi=(m,f)=>open().then(db=>new Promise((res,rej)=>{let done=false;
- const t=db.transaction(STORES,m),fail=()=>{if(done)return;done=true;const e=t.error||new Error('Datenbankfehler');report(e);rej(e)};
+ const t=db.transaction(STORES,m),fail=ev=>{if(done)return;done=true;const e=errOf(ev,t);report(e);rej(e)};
  try{f(s=>t.objectStore(s))}catch(e){try{t.abort()}catch{}done=true;report(e);return rej(e)}
  t.oncomplete=()=>{done=true;res()};t.onerror=fail;t.onabort=fail}));
 

@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.3.0, Datenschema 3.
+Stand: Version 6.3.1, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -108,7 +108,7 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 
 ## Ablauf „Dokument einlesen“ (seit 6.3.0; Vorgänger „Rechnung einlesen“ seit 6.1.0)
 
-1. Buchungen oder Dokumente → Knopf „Dokument einlesen“ (`data-inv`). Die Dateiauswahl startet direkt aus dem Tippen (Safari verlangt das). Erlaubt sind PDF und Bilder.
+1. Buchungen oder Dokumente → Knopf „Dokument einlesen“ (`data-inv`). Die Dateiauswahl startet direkt aus dem Tippen (Safari verlangt das). Erlaubt sind PDF und Bilder. Die gewählte Datei wird sofort mit `memFile` in den Arbeitsspeicher kopiert (Safari verliert sonst manchmal den Bezug zur Datei, und das Speichern in IndexedDB schlägt fehl); lässt sie sich nicht lesen, erscheint ein Hinweis.
 2. `readDoc` (`readdoc.js`): Ein **PDF mit Textebene** (mindestens 20 Zeichen) wird mit pdf.js gelesen; `layoutText` (`invoice.js`) macht aus den Textteilen Zeilen. Ein **Scan-PDF** wird Seite für Seite (bis 4) zu einem Bild gerendert und per Texterkennung gelesen. Ein **Foto** läuft zuerst durch das Zuschneideblatt (`crop.js`: Rahmen ziehen, links/rechts drehen, „Automatisch“, „Ganzes Bild“) und danach durch `readImage` (`ocr.js`).
 3. `readImage`: Bild aufbereiten (Graustufen, Kontrast, Hintergrund ausgleichen), Ausrichtung prüfen (liegt die Seite quer, werden 90° und 270° auf kleiner Auflösung verglichen, ebenso 180° bei zu wenig lesbaren Wörtern), Schräglage ab 0,4° begradigen, Tesseract (deutsche Sprachdaten, nur lokal) lesen lassen. Ergebnis: Text, mittlere Sicherheit, Hinweise („kaum Text erkannt“, „unscharf“, „unsicher gelesen“).
 4. `parseDocument` rät die **Art** und liest die Felder. Es ist eine **Heuristik**, keine KI und keine Garantie.

@@ -139,6 +139,24 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   await choose('x.png',await shot(['Irgendein Text hier']),'image/png');await page.waitForSelector('#dlg2[open] #crc');await page.click('#dlg2[open] [data-c=no]');
   await page.waitForTimeout(300);ok(!(await page.locator('#dlg[open]').count()),'kein Prüfdialog nach Abbruch');assert.equal((await docs()).length,d0)});
 
+ it('Datei nicht lesbar: Hinweis statt Absturz; Datenbankfehler nennt die echte Ursache und speichert nichts halb',async()=>{
+  await tab('bookings');
+  // 1) Datei lässt sich nicht in den Speicher lesen (Safari verliert manchmal den Bezug zur Datei)
+  await page.evaluate(()=>{window.__ab=Blob.prototype.arrayBuffer;Blob.prototype.arrayBuffer=()=>Promise.reject(new Error('NotReadableError-Test'))});
+  await choose('kaputt.png',await shot(['Text']),'image/png');await page.waitForSelector('#toast, .toast',{timeout:5000}).catch(()=>{});
+  await page.evaluate(()=>{Blob.prototype.arrayBuffer=window.__ab});
+  ok((await txt('body')).includes('lässt sich nicht lesen'),'Hinweis fehlt');ok(!(await page.locator('#dlg2[open], #dlg[open]').count()),'kein Dialog');
+  // 2) Fehler einer Datenbankanfrage (hier ein ConstraintError) erscheint mit Namen, die Buchung wird nicht halb angelegt
+  const old=(await docs())[0];ok(old,'es gibt schon ein Dokument');
+  const f=await pdf(`<p>Flug LH 88<br>Abflug: Berlin (BER) ${de(addDays(START,2))} 06:00<br>Ankunft: Wien (VIE) ${de(addDays(START,2))} 07:30</p><p>Buchungscode: ZZZ999</p>`);
+  const b0=(await dbAll(page,'bookings')).length;
+  await file('Flug88.pdf',f);
+  await page.evaluate(id=>{window.__put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(v){return this.name==='docs'?this.add({...v,id}):window.__put.call(this,v)}},old.id);
+  await submit(page);await page.waitForSelector('#err',{timeout:5000});
+  await page.evaluate(()=>{IDBObjectStore.prototype.put=window.__put});
+  const m=await txt('#err');ok(/ConstraintError/.test(m),m);ok(/Speichern fehlgeschlagen/.test(m),m);
+  assert.equal((await dbAll(page,'bookings')).length,b0,'ganz oder gar nicht');await page.click('#err button');env.errors.length=0});
+
  it('Leeres Foto: Hinweis statt Absturz, von Hand weiter',async()=>{
   const g=await env.browser.newPage();const blank=Buffer.from(await g.evaluate(()=>{const c=document.createElement('canvas');c.width=600;c.height=800;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,600,800);return c.toDataURL('image/png').split(',')[1]}),'base64');await g.close();
   await tab('bookings');await photo('leer.png',blank);

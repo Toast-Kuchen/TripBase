@@ -6,7 +6,7 @@ import{packBackup,encryptBytes,readBackup,checkBackup}from './backup.js';
 import{genItems}from './bookings.js';
 import{notifyState,requestNotify}from './reminders.js';
 
-export const APP_VERSION='6.3.0';
+export const APP_VERSION='6.3.1';
 const DEVICE_KEYS=['proxy','googleMap','eur']; // geräteabhängige Einstellungen, die beim „Ersetzen“ erhalten bleiben, wenn das Backup sie nicht enthält
 
 // ---------------------------------------------------------------- Backup erstellen
