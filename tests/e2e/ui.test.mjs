@@ -1,17 +1,18 @@
 // Oberfläche (6.2.0): Icons, Zähler an den Reitern, Kacheln und Status in der Übersicht, gebündelte Menüs, Icon-Leiste im Detailblatt.
 import{describe,it,before,after}from'node:test';
 import assert from'node:assert/strict';
-import{launch,goto,dbAll,settle,tripAct,packAct}from'./support.mjs';
+import{launch,goto,dbAll,settle,tripAct,packAct,fill,submit,addDays}from'./support.mjs';
 
-let env,page,base,TRIP;
+let env,page,base,TRIP,START;
 const ok=(c,m)=>assert.ok(c,m);
+const txt=async(sel='#app')=>(await page.locator(sel).first().innerText()).replace(/\s+/g,' ');
 const tab=async t=>{await goto(page,base,`/trip/${TRIP}/${t}`);await settle(page)};
 const closeDlg=async()=>{for(const s of['#dlg','#dlg2'])if(await page.locator(`${s}[open]`).count())await page.keyboard.press('Escape')};
 
 describe('Oberfläche: Icons, Zähler, Kacheln, Menüs',()=>{
  before(async()=>{env=await launch();page=env.page;base=env.base;
   await page.goto(base);await goto(page,base,'/settings');await page.click('#ds');await page.waitForTimeout(500);
-  TRIP=(await dbAll(page,'trips'))[0].id});
+  const t0=(await dbAll(page,'trips'))[0];TRIP=t0.id;START=t0.start});
  after(async()=>{await env.close()});
 
  it('Navigation und Reiter tragen Icons; keine Konsolenfehler',async()=>{
@@ -86,6 +87,24 @@ describe('Oberfläche: Icons, Zähler, Kacheln, Menüs',()=>{
    m=await g();ok(m.bb<=m.h+1,'Speichern-Knopf nach dem Scrollen sichtbar: '+JSON.stringify(m));
    await page.evaluate(()=>{document.querySelector('#dlg[open]').scrollTop=0});m=await g();assert.equal(m.st,0);ok(m.top>=0)}
   finally{await closeDlg();await page.setViewportSize(vs)}});
+
+ it('Preisfeld: zeigt 1.510,00, liest deutsche und englische Eingaben, meldet Unlesbares; die Karte zeigt den Betrag deutsch',async()=>{
+  await tab('bookings');await page.click('[data-fab]');await page.waitForSelector('#dlg2[open] .opt');
+  await page.locator('#dlg2[open] .opt',{hasText:'Unterkunft'}).first().click();await page.waitForSelector('#dlg[open] [name=title]');
+  const p=page.locator('#dlg[open] [name=price]');
+  try{
+   assert.equal(await p.getAttribute('inputmode'),'decimal');assert.equal(await p.getAttribute('type'),'text');
+   await p.fill('1510');await p.blur();assert.equal(await p.inputValue(),'1.510,00','beim Verlassen deutsch formatiert');
+   await p.fill('1,510.5');await p.blur();assert.equal(await p.inputValue(),'1.510,50','englische Schreibweise wird gelesen');
+   await p.fill('abc');await p.blur();ok(!(await p.evaluate(e=>e.checkValidity())),'Unlesbares ist ungültig');assert.equal(await p.inputValue(),'abc','Eingabe bleibt stehen');
+   await p.fill('2.345,6');ok(await p.evaluate(e=>e.checkValidity()),'wieder gültig');await p.blur();assert.equal(await p.inputValue(),'2.345,60');
+   await fill(page,{title:'Preisfeld-Hotel',date:addDays(START,1),endDate:addDays(START,2)});await submit(page);await settle(page);
+   const b=(await dbAll(page,'bookings')).find(x=>x.title==='Preisfeld-Hotel');ok(b);assert.equal(b.price,2345.6);
+   await tab('bookings');ok((await txt()).includes('2.345,60 EUR'),(await txt()).slice(0,300));
+   // Bearbeiten zeigt den gespeicherten Betrag wieder deutsch
+   await page.goto(base+`#/trip/${TRIP}/bookings?open=booking:${b.id}`);await page.waitForSelector('#dlg[open] [data-a=edit]');await page.click('#dlg[open] [data-a=edit]');
+   await page.waitForSelector('#dlg[open] [name=price]');assert.equal(await page.inputValue('#dlg[open] [name=price]'),'2.345,60');
+  }finally{await closeDlg()}});
 
  it('Mehr: Karten mit Zusammenfassung, Kosten stimmen mit der Übersicht',async()=>{
   await tab('more');

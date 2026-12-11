@@ -229,6 +229,18 @@ const booking = () => {
     w('Zimmer', 20, 560, 45), w('€', 780, 560, 8), w('755', 790, 560, 25)];
 };
 
+test('colLines: stark verlesene Monate („JUuLr“) und fehlende Monate werden über die Gegenseite ergänzt', () => {
+  const mit = (a, b) => booking().map(p => (p.str === 'JULI' ? { ...p, str: a } : p.str === 'JuLr' ? { ...p, str: b } : p));
+  const soll = 'Anreise: 14 Jul 15:00\nAbreise: 25 Jul 11:00';
+  assert.equal(V.colLines([mit('JULI', 'JUuLr')]), soll, 'zwei Zeichen daneben, eindeutig Juli');
+  assert.equal(V.colLines([mit('JULI', 'Xq%')]), soll, 'Abreise-Monat unlesbar: wie die Anreise');
+  assert.equal(V.colLines([mit('Xq%', 'JULI')]), soll, 'Anreise-Monat unlesbar: wie die Abreise');
+  assert.equal(V.colLines([mit('DEZ', 'Xq%')]).split('\n')[1], 'Abreise: 25 Dez 11:00');
+  assert.equal(V.colLines([mit('Xq', 'Zz')]), '', 'beide unlesbar: nichts erfinden');
+  // Wochentage und andere Wörter werden nicht für Monate gehalten
+  assert.equal(V.colLines([mit('Samstag', 'Mittwoch')]), '');
+});
+
 test('colLines: Anreise und Abreise aus Spalten mit Tag, Monat, Wochentag, Uhrzeit (Abreise: Ende des Zeitraums)', () => {
   assert.equal(V.colLines([booking()]), 'Anreise: 14 Jul 15:00\nAbreise: 25 Jul 11:00');
   assert.equal(V.colLines([[{ str: 'Hallo', x: 1, y: 1, w: 30, h: 10 }]]), '', 'ohne Spaltenkopf nichts');

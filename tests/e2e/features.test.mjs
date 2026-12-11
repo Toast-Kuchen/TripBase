@@ -90,9 +90,9 @@ describe('Funktionen auf Beispieldaten',()=>{
   ok(f.suggestedFilename().endsWith('.ics'))});
 
  it('EUR-Anzeige: Original bleibt, Umrechnung „ca.“ ist abschaltbar',async()=>{
-  await tab('bookings');const on=await txt();ok(on.includes('36.000 THB (ca. 936 €)'),on.slice(0,300));
+  await tab('bookings');const on=await txt();ok(on.includes('36.000,00 THB (ca. 936 €)'),on.slice(0,300));
   await goto(page,base,'/settings');await page.uncheck('#eur');await settle(page);
-  await tab('bookings');const off=await txt();ok(off.includes('36.000 THB')&&!off.includes('(ca.'),off.slice(0,300));
+  await tab('bookings');const off=await txt();ok(off.includes('36.000,00 THB')&&!off.includes('(ca.'),off.slice(0,300));
   await tab('costs');ok((await txt()).includes('Anzeige ausgeschaltet'));
   await goto(page,base,'/settings');await page.check('#eur');await settle(page);
   await tab('costs');const c=await txt();ok(/ca\. [\d.]+ €/.test(c),c.slice(0,300));ok(c.includes('Kurse:'),'Kursdatum wird angezeigt')});

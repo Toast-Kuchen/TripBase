@@ -17,7 +17,7 @@ Die Felder sind aus den Formularen und dem Code abgeleitet. Weitere Felder könn
 | `tasks` | Aufgabe | `tripId`, `title`, `due`, `done`, `remind`, `bookingId`, `stationId` |
 | `packing` | Packstück | `tripId`, `title`, `cat`, `done` |
 | `infos` | Wichtige Information | `tripId`, `title`, `cat`, `text`, `docId`, `fav` |
-| `docs` | Dokument (PDF/Bild) | `tripId`, `name`, `type`, `blob` (Datei), `bookingId`, `segId`; optional (seit 6.3.0, ohne Schema-Änderung): `kind` (Art, z. B. Rechnung, Buchungsbestätigung, Ticket), `date` (Datum des Dokuments), `text` (erkannter Text, höchstens 20000 Zeichen, durchsuchbar) |
+| `docs` | Dokument (PDF/Bild) | `tripId`, `name`, `type`, `buf` (Datei als ArrayBuffer; seit 6.3.2, im Arbeitsspeicher als `blob`) samt `size` (Bytes), `bookingId`, `segId`; optional (seit 6.3.0, ohne Schema-Änderung): `kind` (Art, z. B. Rechnung, Buchungsbestätigung, Ticket), `date` (Datum des Dokuments), `text` (erkannter Text, höchstens 20000 Zeichen, durchsuchbar) |
 | `notes` | Notiz | `tripId`, `text`, `refType`, `refId` (Bezug auf Eintrag/Buchung/Ort/…), `created` |
 | `settings` | Schlüssel-Wert (`{id, v}`) | siehe unten |
 
@@ -75,7 +75,7 @@ ZIP-Datei (oder verschlüsselt, siehe unten):
 
 ```
 manifest.json   {format:'reiseplaner-backup', formatVersion:1, schema:3, app, exportedAt, counts:{store:n}, files:n}
-data.json       {trips:[…], stations:[…], items:[…], … settings:[…]}   (ohne Blobs und ohne Bild-Data-URLs)
+data.json       {trips:[…], stations:[…], items:[…], … settings:[…]}   (ohne Dateien und ohne Bild-Data-URLs)
 LIESMICH.txt    Kurzbeschreibung für Menschen
 files/docs/<id>-<name>   Dokumente als Originaldateien
 files/img/<store>-<id>.<ext>   lokal gespeicherte Bilder (Reisen, Orte und Stationen, soweit vorhanden)

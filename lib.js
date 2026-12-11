@@ -129,7 +129,20 @@ export const fmtAt=at=>{const d=new Date(at*6e4);return`${p2(d.getUTCDate())}.${
 export const backupDue=(last,hasData,now=Date.now(),days=30)=>!!hasData&&(!last||now-last>days*864e5);
 
 // ---------------------------------------------------------------- Geld
-export const fmtNum=n=>Number(n).toLocaleString('de-DE',{maximumFractionDigits:2});
+/** Betrag deutsch mit Tausenderpunkt und zwei Nachkommastellen: 1510 → „1.510,00“. */
+export const fmtNum=n=>Number(n).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+/** Betrag aus einer Eingabe: „1.510,00“, „1510,5“, „1 510,00 €“, „1,510.00“, „12.50“ → Zahl (auf Cent gerundet). Leer → null, unlesbar → NaN.
+ *  Ein einzelner Punkt mit genau drei Ziffern danach („1.510“) gilt als Tausenderpunkt, sonst als Dezimalpunkt; ein einzelnes Komma ist immer das Dezimalzeichen. */
+export function parseMoney(v){
+ if(v==null)return null;if(typeof v==='number')return Number.isFinite(v)?Math.round(v*100)/100:NaN;
+ const raw=String(v).trim();if(!raw)return null;
+ let t=raw.replace(/[\s\u00a0\u202f']/g,'').replace(/[^\d.,+-]/g,''),neg=/^-/.test(t);t=t.replace(/[+-]/g,'');
+ if(!/\d/.test(t))return NaN;
+ const d=t.lastIndexOf('.'),c=t.lastIndexOf(',');
+ if(d>=0&&c>=0){const dec=Math.max(d,c);t=t.slice(0,dec).replace(/[.,]/g,'')+'.'+t.slice(dec+1).replace(/[.,]/g,'')}
+ else if(c>=0)t=(t.match(/,/g).length>1)?t.replace(/,/g,''):t.replace(',','.');
+ else if(d>=0){const n=t.match(/\./g).length,tail=t.length-d-1;t=n>1||(tail===3&&/^[1-9]\d{0,2}\./.test(t))?t.replace(/\./g,''):t}
+ const n=Number(t);return Number.isFinite(n)?Math.round((neg?-n:n)*100)/100:NaN}
 /** "2.500 THB (ca. 66 €)": Original bleibt immer stehen, EUR ist zusätzlich und abschaltbar. */
 export function money(price,cur,rates,showEur=true){
  if(price==null||price==='')return'';const c=(cur||'EUR').toUpperCase();let s=`${fmtNum(price)} ${c}`;

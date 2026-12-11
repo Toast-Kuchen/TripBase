@@ -55,7 +55,7 @@ export const optList=(list,none)=>[['',none],...list.map(x=>[x.id,x.name||x.titl
 const segHtml=(s,rg)=>`<div class="seg card"><input type="hidden" name="si" value="${esc(s.id||'')}"><div class="fg"><label>Von<input name="sf" value="${esc(s.from||'')}"></label><label>Nach<input name="sto" value="${esc(s.to||'')}"></label></div><div class="fg"><label>Abflug/Abfahrt am<input type="date" name="sd"${rg} value="${s.date||''}"></label><label>Uhrzeit<input type="time" name="sz" value="${s.time||''}"></label></div><div class="fg"><label>Ankunft am<input type="date" name="se"${rg} value="${s.endDate||''}"></label><label>Uhrzeit<input type="time" name="sy" value="${s.end||''}"></label></div><label>Nummer (z. B. Flugnummer)<input name="sn" value="${esc(s.nr||'')}"></label><button type="button" data-rm>Segment entfernen</button></div>`;
 
 /** Allgemeines Formular im Dialog. Gibt das geänderte Objekt zurück oder null bei Abbruch.
- *  Felder: {k,l,t:'text|date|time|number|select|textarea|checkbox|segs|password|info',r:pflicht,h:halbe Breite,o:Optionen,sw:Auswahl schließt den Dialog sofort mit den Eingaben}; info zeigt nur den Text l.
+ *  Felder: {k,l,t:'text|date|time|number|money|select|textarea|checkbox|segs|password|info',r:pflicht,h:halbe Breite,o:Optionen,sw:Auswahl schließt den Dialog sofort mit den Eingaben}; money = Betrag als Text (zeigt 1.510,00, liest deutsch und englisch); info zeigt nur den Text l.
  *  Sonderwerte im Objekt: __t = Reise (Datumsgrenzen), __d = Standarddatum. */
 export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
  const d=$(el),fl=fields.filter(Boolean),trip=v.__t||null,rg=trip?` min="${trip.start}" max="${trip.end}"`:'';
@@ -67,7 +67,7 @@ export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
   if(f.t==='select')inp=`<select ${n}${f.sw?' data-sw':''}>${f.o.map(o=>{const[a,b]=Array.isArray(o)?o:[o,o];return`<option value="${esc(a)}"${String(a)===String(x)?' selected':''}>${esc(b)}</option>`}).join('')}</select>`;
   else if(f.t==='textarea')inp=`<textarea ${n} rows="3">${esc(x)}</textarea>`;
   else if(f.t==='checkbox')inp=`<input type="checkbox" ${n}${x?' checked':''}>`;
-  else{const i=`<input ${n} type="${f.t||'text'}"${f.t==='number'?' step="any"':''}${f.t==='date'?rg:''}${f.t==='password'?' autocomplete="new-password"':''} value="${esc(x)}">`;
+  else{const mn=f.t==='money',i=`<input ${n} type="${mn?'text':f.t||'text'}"${f.t==='number'?' step="any"':''}${mn?' inputmode="decimal" autocomplete="off" data-money':''}${f.t==='date'?rg:''}${f.t==='password'?' autocomplete="new-password"':''} value="${esc(mn?(x===''||x==null?'':L.fmtNum(x)):x)}">`;
    inp=(f.t==='date'||f.t==='time')&&!f.r?`<span class="dw">${i}<button type="button" data-clr="${f.k}" aria-label="Leeren">✕</button></span>`:i}
   return f.t==='checkbox'?`<label class="chk">${inp} ${esc(f.l)}</label>`:`<label>${esc(f.l)}${inp}</label>`};
  let out='',open=false;
@@ -81,7 +81,7 @@ export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
    if(f.t==='info')continue;
    if(f.t==='segs'){const g=k=>m.getAll(k);
     o.segs=g('sf').map((_,i)=>({id:g('si')[i]||D.uid(),from:g('sf')[i],to:g('sto')[i],date:g('sd')[i],time:g('sz')[i],endDate:g('se')[i],end:g('sy')[i],nr:g('sn')[i]})).filter(s=>s.from||s.to||s.date);continue}
-   o[f.k]=f.t==='checkbox'?m.has(f.k):f.t==='number'?(m.get(f.k)===''?null:+m.get(f.k)):m.get(f.k)}
+   o[f.k]=f.t==='checkbox'?m.has(f.k):f.t==='number'?(m.get(f.k)===''?null:+m.get(f.k)):f.t==='money'?(n=>Number.isNaN(n)?null:n)(L.parseMoney(m.get(f.k))):m.get(f.k)}
   res(o)};
  d.returnValue='';d.showModal();
  const q=n=>d.querySelector(`[name=${n}]`),a=q('date'),b=q('endDate'),s0=q('start'),e0=q('end');
@@ -92,6 +92,9 @@ export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
  if(ps)ps.onchange=async()=>{
   if(ps.value==='__s'){const p=await searchPlace(trip);if(p&&p!=='manual'){ps.insertBefore(new Option(p.title,p.id),ps.lastElementChild);ps.value=p.id;fill(p.title)}else ps.value=v.placeId||''}
   else if(ps.value)fill(ps.selectedOptions[0].text)};
+ for(const i of d.querySelectorAll('[data-money]')){ // Beträge: deutsch lesen, beim Verlassen als 1.510,00 anzeigen, Unlesbares melden
+  const chk=()=>i.setCustomValidity(i.value.trim()&&Number.isNaN(L.parseMoney(i.value))?'Bitte einen Betrag wie 1.510,00 eingeben.':'');
+  i.oninput=chk;i.onblur=()=>{const n=L.parseMoney(i.value);if(n!=null&&!Number.isNaN(n))i.value=L.fmtNum(n);chk()}}
  const sw=d.querySelector('[data-sw]');if(sw)sw.onchange=()=>{d.returnValue='ok';d.close()};
  const fm=d.querySelector('form');
  fm.onclick=e=>{const k=e.target.dataset?.clr;if(k){const i=q(k);i.value='';i.dispatchEvent(new Event('change'))}};

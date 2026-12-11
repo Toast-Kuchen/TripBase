@@ -34,7 +34,7 @@ export async function bookingForm(t,type,b={}){
   !sg&&!mc?{k:'placeId',l:ac?'Unterkunft aus Orten':'Ort (optional)',t:'select',o:placeOpts(pls)}:null,
   ...(sg?[{k:'segs',t:'segs'}]:[{k:'date',l:ac?'Check-in':mc?'Abholung am':'Datum',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},...(ac||mc?[{k:'endDate',l:ac?'Check-out':'Rückgabe am',t:'date',h:1},{k:'end',l:'Uhrzeit',t:'time',h:1}]:[])]),
   {k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungsnummer'},{k:'status',l:'Status',t:'select',o:['bestätigt','offen','storniert']},
-  {k:'price',l:'Preis',t:'number',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},
+  {k:'price',l:'Preis',t:'money',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},
   {k:'remind',l:ac?'Erinnerung (Check-in / Check-out)':'Erinnerung',t:'select',o:L.REMIND_OPTS}];
  const base={tripId:t.id,type,status:'bestätigt',cur:'EUR',...(!sg&&{date:t.start}),...b,segs:Array.isArray(b.segs)?b.segs:[]};
  const o=await form((b.id?'Buchung bearbeiten: ':'Neue Buchung: ')+type,f,{...base,__t:t,__d:t.start});if(!o)return;
@@ -45,7 +45,7 @@ export async function bookingForm(t,type,b={}){
 // ---------------------------------------------------------------- Dokument einlesen
 const norm=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const KIND_OPTS=Object.entries(KINDS).map(([k,v])=>[k,v[1]]),DOC_OF={unterkunft:'Rechnung',flug:'Buchungsbestätigung',zug:'Buchungsbestätigung',mietwagen:'Buchungsbestätigung',ticket:'Ticket'};
-const fin=[{k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungsnummer'},{k:'price',l:'Preis',t:'number',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},{k:'remind',l:'Erinnerung',t:'select',o:L.REMIND_OPTS},{k:'docName',l:'Name des Dokuments',r:1}];
+const fin=[{k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungsnummer'},{k:'price',l:'Preis',t:'money',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},{k:'remind',l:'Erinnerung',t:'select',o:L.REMIND_OPTS},{k:'docName',l:'Name des Dokuments',r:1}];
 
 /** Prüfdialog zu einem erkannten Dokument. Die Art lässt sich oben ändern (dann wird neu gelesen). Gibt die Eingaben (inkl. `kind`) oder null zurück. */
 async function review(t,x,r,p,bks){
@@ -57,7 +57,7 @@ async function review(t,x,r,p,bks){
  const head=[{t:'info',l:note},{k:'kind',l:'Art des Dokuments',t:'select',o:KIND_OPTS,sw:1}],v={kind,docName:x.name,remind:'',__d:t.start,...(kind==='sonstig'?{}:{__t:t})};
  if(kind==='unterkunft')return form('Rechnung prüfen',[...head,{k:'title',l:'Name der Unterkunft',r:1},{k:'address',l:'Adresse'},
    {k:'date',l:'Check-in',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},{k:'endDate',l:'Check-out',t:'date',h:1},{k:'end',l:'Uhrzeit',t:'time',h:1},
-   {k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungs- oder Rechnungsnummer'},{k:'price',l:'Preis',t:'number',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},
+   {k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungs- oder Rechnungsnummer'},{k:'price',l:'Preis',t:'money',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},
    {k:'phone',l:'Telefon',t:'tel'},{k:'url',l:'Website'},{k:'remind',l:'Erinnerung (Check-in / Check-out)',t:'select',o:L.REMIND_OPTS},{k:'docName',l:'Name des Dokuments',r:1}],
    {...v,title:p.name,address:p.address,date:p.inDate,time:p.inTime,endDate:p.outDate,end:p.outTime,provider:p.provider,ref:p.ref,price:p.price,cur:p.cur||'EUR',paid:p.paid,phone:p.phone,url:p.url});
  if(sg)return form(`${p.type} prüfen`,[...head,{k:'title',l:'Bezeichnung (optional)'},{k:'segs',t:'segs'},...fin],{...v,title:'',segs:p.segs.map(s=>({...s,id:D.uid()})),provider:p.provider,ref:p.ref,price:p.price,cur:p.cur,paid:p.paid});

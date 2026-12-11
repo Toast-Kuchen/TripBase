@@ -50,7 +50,7 @@ const choose=async(name,buf,mime)=>{const[fc]=await Promise.all([page.waitForEve
 const photo=async(name,buf,sheet)=>{await choose(name,buf,'image/png');await page.waitForSelector('#dlg2[open] #crc');if(sheet)await sheet();await page.click('#dlg2[open] [data-c=ok]');await page.waitForSelector('#dlg[open] [name=docName]',{timeout:60000})};
 const file=async(name,buf)=>{await choose(name,buf,'application/pdf');await page.waitForSelector('#dlg[open] [name=docName]',{timeout:60000})};
 const title=()=>page.locator('#dlg[open] h2').innerText();
-const docs=()=>page.evaluate(()=>new Promise(res=>{const r=indexedDB.open('reiseplaner');r.onsuccess=()=>{const q=r.result.transaction('docs').objectStore('docs').getAll();q.onsuccess=()=>res(q.result.map(d=>({id:d.id,name:d.name,type:d.type,bookingId:d.bookingId,kind:d.kind,date:d.date,text:d.text,size:d.blob?.size})))}}));
+const docs=()=>page.evaluate(()=>new Promise(res=>{const r=indexedDB.open('reiseplaner');r.onsuccess=()=>{const q=r.result.transaction('docs').objectStore('docs').getAll();q.onsuccess=()=>res(q.result.map(d=>({id:d.id,name:d.name,type:d.type,bookingId:d.bookingId,kind:d.kind,date:d.date,text:d.text,size:d.size??d.blob?.size,buf:d.buf instanceof ArrayBuffer,blob:d.blob!=null})))}}));
 
 describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
  before(async()=>{env=await launch();page=env.page;base=env.base;
@@ -76,7 +76,7 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   ok((await txt('#dlg')).includes('Per Texterkennung gelesen'),(await txt('#dlg')).slice(0,200));
   assert.equal(await val('title'),'Hotel Seeblick Beispiel');ok((await val('address')).startsWith('Musterstrasse 12'),await val('address'));
   assert.equal(await val('date'),addDays(START,1));assert.equal(await val('endDate'),addDays(START,5));
-  assert.equal(await val('price'),'482.5');assert.equal(await val('ref'),'RE-2027-0815');assert.equal(await val('docName'),'IMG_0001.png');
+  assert.equal(await val('price'),'482,50');assert.equal(await val('ref'),'RE-2027-0815');assert.equal(await val('docName'),'IMG_0001.png');
   await submit(page);await settle(page);
   const b=(await dbAll(page,'bookings')).find(x=>x.title==='Hotel Seeblick Beispiel');ok(b,'Buchung gespeichert');assert.equal((await dbAll(page,'bookings')).length,n0+1);
   assert.equal(b.type,'Unterkunft');assert.equal(b.price,482.5);
@@ -93,7 +93,7 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   assert.equal(await val('title'),'Hotel Seeblick Beispiel');ok((await val('address')).startsWith('Musterweg 12, 12345'),await val('address'));
   ok((await val('address')).includes('Beispielstadt'),'Ort aus der zweiten Zeile: '+await val('address'));
   assert.equal(await val('date'),inD);assert.equal(await val('time'),'15:00');assert.equal(await val('endDate'),outD);assert.equal(await val('end'),'11:00');
-  assert.equal(await val('price'),'1234','Preis aus „Preis € 1.234“, nicht Zimmerpreis oder Satz');assert.equal(await val('ref'),'1234.567.890');
+  assert.equal(await val('price'),'1.234,00','Preis aus „Preis € 1.234“, nicht Zimmerpreis oder Satz');assert.equal(await val('ref'),'1234.567.890');
   ok((await txt('#dlg')).includes('Alles gefunden')||!(await txt('#dlg')).includes('nicht erkannt'),(await txt('#dlg')).slice(0,240));
   await page.keyboard.press('Escape')});
 
@@ -108,7 +108,7 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   assert.equal(await page.locator('#dlg[open] .seg').count(),2);
   assert.equal(await page.locator('#dlg[open] [name=sf]').nth(0).inputValue(),'Frankfurt (FRA)');assert.equal(await page.locator('#dlg[open] [name=sn]').nth(1).inputValue(),'LH 1235');
   assert.equal(await page.locator('#dlg[open] [name=sd]').nth(1).inputValue(),b);assert.equal(await page.locator('#dlg[open] [name=sz]').nth(0).inputValue(),'07:25');
-  assert.equal(await val('ref'),'XK4P2Q');assert.equal(await val('provider'),'Lufthansa');assert.equal(await val('price'),'312.4');
+  assert.equal(await val('ref'),'XK4P2Q');assert.equal(await val('provider'),'Lufthansa');assert.equal(await val('price'),'312,40');
   await submit(page);await settle(page);
   const bk=(await dbAll(page,'bookings')),x=bk.find(y=>y.type==='Flug'&&y.ref==='XK4P2Q');ok(x,'Flug gespeichert');assert.equal(bk.length,n0+1);assert.equal(x.segs.length,2);ok(x.segs.every(s=>s.id),'Segmente mit Kennung');
   assert.equal(x.title,'Flug: Frankfurt (FRA) ⇄ Lissabon (LIS)');
@@ -122,7 +122,7 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   await tab('bookings');await file('Scan Mietwagen.pdf',sc);
   assert.equal(await title(),'Mietwagen prüfen');ok((await txt('#dlg')).includes('Per Texterkennung gelesen'),(await txt('#dlg')).slice(0,200));
   assert.equal(await val('date'),a);assert.equal(await val('time'),'10:00');assert.equal(await val('endDate'),b);assert.equal(await val('end'),'18:30');
-  assert.equal(await val('ref'),'8847-221-903');assert.equal(await val('provider'),'Sixt');assert.equal(await val('price'),'214');
+  assert.equal(await val('ref'),'8847-221-903');assert.equal(await val('provider'),'Sixt');assert.equal(await val('price'),'214,00');
   ok((await val('title')).startsWith('Sixt Mietwagen'),await val('title'));
   await submit(page);await settle(page);
   const x=(await dbAll(page,'bookings')).find(y=>y.type==='Mietwagen'&&y.ref==='8847-221-903');ok(x);assert.equal(x.date,a);assert.equal(x.endDate,b);
@@ -134,7 +134,7 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   await tab('bookings');await photo('Ticket quer.png',img);
   assert.equal(await title(),'Eintrittskarte prüfen');
   ok((await val('title')).startsWith('Oceanario de Lisboa'),await val('title'));assert.equal(await val('date'),d);assert.equal(await val('time'),'10:30');
-  assert.equal(await val('ref'),'4711-0815');assert.equal(await val('price'),'38');
+  assert.equal(await val('ref'),'4711-0815');assert.equal(await val('price'),'38,00');
   await submit(page);await settle(page);
   const x=(await dbAll(page,'bookings')).find(y=>y.type==='Eintrittskarte'&&y.ref==='4711-0815');ok(x);assert.equal(x.date,d);
   ok((await dbAll(page,'items')).some(i=>i.bookingId===x.id&&i.type==='Ticket'),'Plan-Eintrag als Ticket')});
@@ -186,6 +186,29 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   await page.evaluate(()=>{IDBObjectStore.prototype.put=window.__put});
   const m=await txt('#err');ok(/ConstraintError/.test(m),m);ok(/Speichern fehlgeschlagen/.test(m),m);
   assert.equal((await dbAll(page,'bookings')).length,b0,'ganz oder gar nicht');await page.click('#err button');env.errors.length=0});
+
+ it('Safari-Modus: Blobs lassen sich nicht in IndexedDB speichern – Foto und PDF landen trotzdem als Bytes in der Datenbank',async()=>{
+  await tab('bookings');
+  // Safari/iOS: „Error preparing Blob/File data to be stored in object store“ (UnknownError) sobald ein Blob/File im Datensatz steckt
+  await page.evaluate(()=>{window.__p1=IDBObjectStore.prototype.put;window.__a1=IDBObjectStore.prototype.add;
+   const guard=o=>function(v,...r){if(v&&typeof v==='object'&&Object.values(v).some(x=>x instanceof Blob))throw new DOMException('Error preparing Blob/File data to be stored in object store','UnknownError');return o.call(this,v,...r)};
+   IDBObjectStore.prototype.put=guard(window.__p1);IDBObjectStore.prototype.add=guard(window.__a1)});
+  try{
+   const n0=(await docs()).length;
+   await photo('safari.png',await shot(['Beispieltext für Safari']));
+   ok(/Dokument ablegen|prüfen/.test(await title()),await title());await submit(page);await settle(page);
+   ok(!(await page.locator('#err').count()),'keine Fehlermeldung: '+(await txt('body')).slice(0,200));
+   const f=await pdf('<p>Beispiel Safari PDF</p>');await tab('bookings');await file('safari.pdf',f);await submit(page);await settle(page);
+   ok(!(await page.locator('#err').count()),'keine Fehlermeldung beim PDF');
+   const d=await docs();assert.equal(d.length,n0+2);
+   for(const n of['safari.png','safari.pdf']){const x=d.find(y=>y.name===n);ok(x,n+' fehlt');ok(x.buf&&!x.blob,n+': als Bytes abgelegt');ok(x.size>100,n+': Größe')}
+   // Anzeigen: das Blob wird beim Lesen wieder aufgebaut (Dokumentenreiter, Detailblatt mit Vorschaubild)
+   const x=d.find(y=>y.name==='safari.png');await tab('docs');await page.goto(base+`#/trip/${TRIP}/docs?open=doc:${x.id}`);
+   await page.waitForSelector('#dlg[open] img.ph',{timeout:5000});
+   ok(await page.evaluate(()=>{const i=document.querySelector('#dlg[open] img.ph');return i.complete&&i.naturalWidth>0}),'Vorschaubild lädt');
+   ok(x.size>0)
+  }finally{await page.evaluate(()=>{IDBObjectStore.prototype.put=window.__p1;IDBObjectStore.prototype.add=window.__a1})}
+  await closeDlg();ok(env.errors.every(e=>!/pageerror/.test(e)),env.errors.join('\n'))});
 
  it('Leeres Foto: Hinweis statt Absturz, von Hand weiter',async()=>{
   const g=await env.browser.newPage();const blank=Buffer.from(await g.evaluate(()=>{const c=document.createElement('canvas');c.width=600;c.height=800;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,600,800);return c.toDataURL('image/png').split(',')[1]}),'base64');await g.close();

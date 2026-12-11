@@ -66,12 +66,19 @@ const tx=async(s,m,f)=>{const db=await open();return new Promise((res,rej)=>{let
  try{const t=db.transaction(s,m),o=t.objectStore(Array.isArray(s)?s[0]:s),q=f(o,t);
   t.oncomplete=()=>{done=true;res(q?.result)};t.onerror=fail(t);t.onabort=fail(t)}
  catch(e){if(m==='readwrite')report(e);rej(e)}})};
-export const all=s=>tx(s,'readonly',o=>o.getAll());
+// Dokumente: Safari/iOS kann Blobs nicht zuverlässig in IndexedDB ablegen („Error preparing Blob/File data to be stored in object store“, WebKit-Fehler 188438/268037).
+// Darum liegen die Bytes als ArrayBuffer in `buf` (plus `size`, `type`); im Arbeitsspeicher bleibt das Feld `blob` (Blob). Ältere Datensätze mit echtem Blob werden weiter gelesen und beim nächsten Speichern umgewandelt.
+export const enBlob=async r=>{if(!r||!r.blob||typeof r.blob.arrayBuffer!=='function')return r;const{blob,...o}=r;o.buf=await blob.arrayBuffer();o.size=blob.size;o.type=r.type||blob.type||'application/octet-stream';return o};
+export const deBlob=r=>{if(r&&r.buf&&!r.blob){r.blob=new Blob([r.buf],{type:r.type||'application/octet-stream'});delete r.buf}return r};
+const wr=async f=>{try{return await f()}catch(e){report(e);throw e}};
+const rd=(s,r)=>s!=='docs'?r:Array.isArray(r)?r.map(deBlob):deBlob(r);
+const enAll=list=>wr(()=>Promise.all(list.map(async([s,r])=>[s,s==='docs'?await enBlob(r):r])));
+export const all=s=>tx(s,'readonly',o=>o.getAll()).then(r=>rd(s,r));
 export const keys=s=>tx(s,'readonly',o=>o.getAllKeys());
-export const get=(s,id)=>tx(s,'readonly',o=>o.get(id));
-export const put=(s,v)=>(v.id||(v.id=uid()),tx(s,'readwrite',o=>o.put(v)).then(()=>v));
+export const get=(s,id)=>tx(s,'readonly',o=>o.get(id)).then(r=>rd(s,r));
+export const put=async(s,v)=>{v.id||(v.id=uid());const w=s==='docs'?await wr(()=>enBlob(v)):v;await tx(s,'readwrite',o=>o.put(w));return v};
 export const del=(s,id)=>tx(s,'readwrite',o=>o.delete(id));
-export const byTrip=(s,t)=>tx(s,'readonly',o=>o.index('tripId').getAll(t));
+export const byTrip=(s,t)=>tx(s,'readonly',o=>o.index('tripId').getAll(t)).then(r=>rd(s,r));
 export const clear=s=>tx(s,'readwrite',o=>o.clear());
 
 // Mehrere Stores in EINER Transaktion: entweder alles oder nichts.
@@ -81,7 +88,7 @@ const multi=(m,f)=>open().then(db=>new Promise((res,rej)=>{let done=false;
  t.oncomplete=()=>{done=true;res()};t.onerror=fail;t.onabort=fail}));
 
 // Schreibt Datensätze mehrerer Stores in EINER Transaktion (ganz oder gar nicht). list = [[store,datensatz],…]; fehlende IDs werden vergeben.
-export const putAll=list=>multi('readwrite',S=>{for(const[s,r]of list){r.id||(r.id=uid());S(s).put(r)}});
+export const putAll=async list=>{for(const[,r]of list)r.id||(r.id=uid());const w=await enAll(list);return multi('readwrite',S=>{for(const[s,r]of w)S(s).put(r)})};
 
 // Löscht eine Reise samt aller zugehörigen Datensätze atomar.
 export const deleteTrip=id=>multi('readwrite',S=>{
@@ -89,7 +96,7 @@ export const deleteTrip=id=>multi('readwrite',S=>{
  S('trips').delete(id);S('settings').delete('wx:'+id)});
 
 // Ersetzt den gesamten Bestand durch data (Arrays je Store). Atomar: bei einem Fehler bleibt der alte Bestand erhalten.
-export const replaceAll=data=>multi('readwrite',S=>{for(const s of STORES){const o=S(s);o.clear();for(const r of data[s]||[])o.put(r)}});
+export const replaceAll=async data=>{const docs=(await enAll((data.docs||[]).map(r=>['docs',r]))).map(x=>x[1]);return multi('readwrite',S=>{for(const s of STORES){const o=S(s);o.clear();for(const r of s==='docs'?docs:data[s]||[])o.put(r)}})};
 
 // Fügt nur hinzu, was noch nicht existiert. Reisen mit gleicher ID bleiben unverändert (samt ihrer Inhalte).
 // Rückgabe: {added:{store:n}, skippedTrips:[Namen]}
@@ -97,8 +104,9 @@ export async function mergeAll(data){
  const have={};for(const s of STORES)have[s]=new Set(await keys(s));
  const skipT=new Set((data.trips||[]).filter(t=>have.trips.has(t.id)).map(t=>t.id)),added={},skippedTrips=(data.trips||[]).filter(t=>skipT.has(t.id)).map(t=>t.name);
  const tpl=(data.settings||[]).find(r=>r.id==='tpl'),curTpl=have.settings.has('tpl')?(await get('settings','tpl'))?.v||{}:null;
+ const docs=(await enAll((data.docs||[]).map(r=>['docs',r]))).map(x=>x[1]);
  await multi('readwrite',S=>{for(const s of STORES){const o=S(s);let n=0;
-  for(const r of data[s]||[]){
+  for(const r of s==='docs'?docs:data[s]||[]){
    if(s==='settings'){if(r.id==='tpl')continue;if(String(r.id).startsWith('wx:'))continue;if(have.settings.has(r.id))continue}
    else if(have[s].has(r.id))continue;
    else if(r.tripId&&skipT.has(r.tripId))continue;
