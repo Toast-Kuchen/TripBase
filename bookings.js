@@ -5,7 +5,8 @@ import{esc,fd,rows,S,cost,form,card,fab,placeOpts,route,toast,httpUrl,ic,bdg,sum
 import{badgeIc}from './icons.js';
 import{refreshRates}from './extras.js';
 import{backfill}from './places.js';
-import{layoutText,parseInvoice}from './invoice.js';
+import{parseDocument,KINDS,DOC_KINDS,keepText}from './docparse.js';
+import{readDoc}from './readdoc.js';
 
 export const BT=['Flug','Zug','Bus','Mietwagen','Fähre','Transfer','Unterkunft','Restaurantreservierung','Aktivität','Eintrittskarte','Sonstige Buchung'];
 export const bdate=b=>b.date||b.segs?.[0]?.date||'';
@@ -38,59 +39,79 @@ export async function bookingForm(t,type,b={}){
  if(sg&&!o.title)o.title=o.segs.length?`${type}: ${o.segs[0].from||'?'} → ${o.segs.at(-1).to||'?'}`:type;
  await genItems(await D.put('bookings',o))}
 
-// ---------------------------------------------------------------- Rechnung einlesen
-let pdfjs;
-/** Text eines PDFs (erste Seiten) mit pdf.js lesen; die Bibliothek wird erst beim ersten Einlesen geladen und liegt lokal (vendor/pdfjs). */
-async function pdfText(file,maxPages=6){
- pdfjs??=await import('./vendor/pdfjs/pdf.min.mjs');
- pdfjs.GlobalWorkerOptions.workerSrc=new URL('vendor/pdfjs/pdf.worker.min.mjs',import.meta.url).href;
- const task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useSystemFonts:false}),pages=[];
- try{const doc=await task.promise;for(let n=1;n<=Math.min(doc.numPages,maxPages);n++){
-  const tc=await(await doc.getPage(n)).getTextContent();
-  pages.push(tc.items.filter(i=>typeof i.str==='string').map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],w:i.width,h:i.height||Math.hypot(i.transform[2],i.transform[3])})))}}
- finally{await task.destroy()}
- return layoutText(pages)}
+// ---------------------------------------------------------------- Dokument einlesen
 const norm=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const KIND_OPTS=Object.entries(KINDS).map(([k,v])=>[k,v[1]]),DOC_OF={unterkunft:'Rechnung',flug:'Buchungsbestätigung',zug:'Buchungsbestätigung',mietwagen:'Buchungsbestätigung',ticket:'Ticket'};
+const fin=[{k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungsnummer'},{k:'price',l:'Preis',t:'number',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},{k:'remind',l:'Erinnerung',t:'select',o:L.REMIND_OPTS},{k:'docName',l:'Name des Dokuments',r:1}];
 
-/** Rechnung oder Bestätigung einer Unterkunft (PDF) einlesen, Felder zur Prüfung vorbefüllen und danach Ort, Buchung, Plan-Einträge und Dokument zusammen speichern.
- *  Muss synchron aus einem Tippen heraus aufgerufen werden (Dateiauswahl). Nichts verlässt das Gerät; nur der Name samt Adresse wird später für die Position gesucht. */
-export function importInvoice(t,after=route){
- const f=document.createElement('input');f.type='file';f.accept='application/pdf';
- f.onchange=async()=>{const x=f.files[0];if(!x)return;
-  toast('Rechnung wird gelesen …');
-  let r=parseInvoice(''),note='';
-  try{const tx=await pdfText(x);if(tx.trim().length<20)note='In diesem PDF steckt kein lesbarer Text (z. B. ein Scan). Bitte die Angaben von Hand eintragen. Das PDF wird trotzdem gespeichert.';else r=parseInvoice(tx)}
-  catch(e){console.warn('PDF lesen fehlgeschlagen',e);note='Das PDF konnte nicht gelesen werden. Bitte die Angaben von Hand eintragen. Das PDF wird trotzdem gespeichert.'}
-  if(!note)note=(r.missing.length?`Nicht erkannt: ${r.missing.join(', ')}. `:'Alles gefunden. ')+'Bitte alle Angaben prüfen.';
-  const out=[r.inDate,r.outDate].some(d=>d&&(d<t.start||d>t.end));
-  if(out)note+=` Achtung: Ein Datum liegt außerhalb der Reise (${fd(t.start)} – ${fd(t.end)}).`;
-  const pls=await rows('places',t.id),bks=await rows('bookings',t.id);
-  const o=await form('Rechnung prüfen',[{t:'info',l:note},{k:'title',l:'Name der Unterkunft',r:1},{k:'address',l:'Adresse'},
+/** Prüfdialog zu einem erkannten Dokument. Die Art lässt sich oben ändern (dann wird neu gelesen). Gibt die Eingaben (inkl. `kind`) oder null zurück. */
+async function review(t,x,r,p,bks){
+ const kind=p.kind,sg=p.type&&D.SEG.includes(p.type),dts=kind==='sonstig'?[]:kind==='unterkunft'?[p.inDate,p.outDate]:sg?p.segs.flatMap(s=>[s.date,s.endDate]):[p.date,p.endDate];
+ let note=r.notes.join(' ');if(r.how==='ocr'&&r.text.trim().length>=20)note=('Per Texterkennung gelesen (Fehler möglich). '+note).trim();
+ if(kind==='sonstig')note=(note+' Dieses Dokument wird nur abgelegt; der erkannte Text bleibt durchsuchbar.').trim();
+ else note=(note+' '+(p.missing.length?`Nicht erkannt: ${p.missing.join(', ')}. `:'Alles gefunden. ')+'Bitte alle Angaben prüfen.').trim();
+ if(dts.some(d=>d&&(d<t.start||d>t.end)))note+=` Achtung: Ein Datum liegt außerhalb der Reise (${fd(t.start)} – ${fd(t.end)}).`;
+ const head=[{t:'info',l:note},{k:'kind',l:'Art des Dokuments',t:'select',o:KIND_OPTS,sw:1}],v={kind,docName:x.name,remind:'',__d:t.start,...(kind==='sonstig'?{}:{__t:t})};
+ if(kind==='unterkunft')return form('Rechnung prüfen',[...head,{k:'title',l:'Name der Unterkunft',r:1},{k:'address',l:'Adresse'},
    {k:'date',l:'Check-in',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},{k:'endDate',l:'Check-out',t:'date',h:1},{k:'end',l:'Uhrzeit',t:'time',h:1},
    {k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungs- oder Rechnungsnummer'},{k:'price',l:'Preis',t:'number',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},
    {k:'phone',l:'Telefon',t:'tel'},{k:'url',l:'Website'},{k:'remind',l:'Erinnerung (Check-in / Check-out)',t:'select',o:L.REMIND_OPTS},{k:'docName',l:'Name des Dokuments',r:1}],
-   {tripId:t.id,type:'Unterkunft',status:'bestätigt',title:r.name,address:r.address,date:r.inDate,time:r.inTime,endDate:r.outDate,end:r.outTime,provider:r.provider,ref:r.ref,
-    price:r.price,cur:r.cur||'EUR',paid:r.paid,phone:r.phone,url:r.url,remind:'',docName:x.name,__t:t});
-  if(!o)return;
-  o.cur=(o.cur||'EUR').trim().toUpperCase();
+   {...v,title:p.name,address:p.address,date:p.inDate,time:p.inTime,endDate:p.outDate,end:p.outTime,provider:p.provider,ref:p.ref,price:p.price,cur:p.cur||'EUR',paid:p.paid,phone:p.phone,url:p.url});
+ if(sg)return form(`${p.type} prüfen`,[...head,{k:'title',l:'Bezeichnung (optional)'},{k:'segs',t:'segs'},...fin],{...v,title:'',segs:p.segs.map(s=>({...s,id:D.uid()})),provider:p.provider,ref:p.ref,price:p.price,cur:p.cur,paid:p.paid});
+ if(kind==='mietwagen')return form('Mietwagen prüfen',[...head,{k:'title',l:'Bezeichnung',r:1},{k:'date',l:'Abholung am',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},{k:'endDate',l:'Rückgabe am',t:'date',h:1},{k:'end',l:'Uhrzeit',t:'time',h:1},...fin],
+   {...v,title:p.title,date:p.date,time:p.time,endDate:p.endDate,end:p.end,provider:p.provider,ref:p.ref,price:p.price,cur:p.cur,paid:p.paid});
+ if(kind==='ticket')return form('Eintrittskarte prüfen',[...head,{k:'title',l:'Bezeichnung',r:1},{k:'date',l:'Datum',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},...fin],
+   {...v,title:p.title,date:p.date,time:p.time,provider:p.provider,ref:p.ref,price:p.price,cur:p.cur,paid:p.paid});
+ return form('Dokument ablegen',[...head,{k:'docName',l:'Name des Dokuments',r:1},{k:'docKind',l:'Dokumentart',t:'select',o:DOC_KINDS},{k:'date',l:'Datum des Dokuments',t:'date'},
+   {k:'bookingId',l:'Zu Buchung (optional)',t:'select',o:[['','— nur zur Reise —'],...bks.map(b=>[b.id,b.title])]}],{...v,docKind:p.docKind,date:p.date,bookingId:''})}
+
+/** Dokument speichern. Gibt false zurück, wenn der Nutzer wegen einer doppelten Buchung abbricht. Ort, Buchung, Plan-Einträge und Dokument gehen in einer Transaktion. */
+async function saveDoc(t,x,r,kind,o,pls,bks){
+ const doc=(bookingId,k,date='')=>({id:D.uid(),tripId:t.id,name:o.docName,type:x.type||'application/pdf',blob:x,bookingId,segId:'',kind:k,date,text:keepText(r.text)});
+ if(kind==='sonstig'){await D.put('docs',doc(o.bookingId||'',o.docKind,o.date||''));toast('Dokument gespeichert.');return true}
+ o.cur=(o.cur||'EUR').trim().toUpperCase();
+ const type=KINDS[kind][0],dupMsg=b=>`Diese Buchung gibt es schon („${b.title}“, ${fd(bdate(b))}). Trotzdem noch einmal anlegen?`;
+ if(kind==='unterkunft'){
   const dup=bks.find(b=>b.type==='Unterkunft'&&b.status!=='storniert'&&((o.ref&&b.ref===o.ref)||(o.date&&b.date===o.date&&norm(b.title)===norm(o.title))));
-  if(dup&&!confirm(`Diese Unterkunft ist schon gebucht („${dup.title}“, ${fd(dup.date)}). Trotzdem noch einmal anlegen?`))return;
+  if(dup&&!confirm(`Diese Unterkunft ist schon gebucht („${dup.title}“, ${fd(dup.date)}). Trotzdem noch einmal anlegen?`))return false;
   // vorhandenen Ort wiederverwenden (gleicher Name oder gleiche Adresse), leere Felder ergänzen
   const ex=pls.find(p=>norm(p.title)===norm(o.title)||(o.address&&norm(p.address)===norm(o.address))),pl=ex?{...ex}:{id:D.uid(),tripId:t.id,title:o.title,fav:false,src:'manual',updated:Date.now()};
   if(!ex)pl.kind=pl.cat='Unterkunft';
   for(const[k,v]of[['address',o.address],['phone',o.phone],['url',httpUrl(o.url)?o.url:'']])if(v&&!pl[k])pl[k]=v;
-  const b={id:D.uid(),tripId:t.id,type:'Unterkunft',title:o.title,provider:o.provider||'',ref:o.ref||'',status:'bestätigt',date:o.date||'',time:o.time||'',endDate:o.endDate||'',end:o.end||'',
+  const b={id:D.uid(),tripId:t.id,type,title:o.title,provider:o.provider||'',ref:o.ref||'',status:'bestätigt',date:o.date||'',time:o.time||'',endDate:o.endDate||'',end:o.end||'',
    price:o.price,cur:o.cur,paid:!!o.paid,placeId:pl.id,remind:o.remind||'',segs:[]};
-  const doc={id:D.uid(),tripId:t.id,name:o.docName,type:x.type||'application/pdf',blob:x,bookingId:b.id,segId:''};
-  await D.putAll([['places',pl],['bookings',b],['docs',doc],...mkItems(b).map(i=>['items',i])]);
-  toast('Unterkunft gespeichert.');after();
-  if(pl.lat==null)backfill([pl],'places',p=>`${p.title} ${p.address||t.dest}`).then(ch=>{if(ch&&location.hash.includes('/bookings'))route()}).catch(()=>{})};
+  await D.putAll([['places',pl],['bookings',b],['docs',doc(b.id,DOC_OF[kind])],...mkItems(b).map(i=>['items',i])]);
+  toast('Unterkunft gespeichert.');
+  if(pl.lat==null)backfill([pl],'places',p=>`${p.title} ${p.address||t.dest}`).then(ch=>{if(ch&&location.hash.includes('/bookings'))route()}).catch(()=>{});
+  return true}
+ const sg=D.SEG.includes(type),b={id:D.uid(),tripId:t.id,type,title:o.title||'',provider:o.provider||'',ref:o.ref||'',status:'bestätigt',price:o.price,cur:o.cur,paid:!!o.paid,remind:o.remind||'',segs:sg?(o.segs||[]):[]};
+ if(sg)b.title||=b.segs.length?`${type}: ${b.segs[0].from||'?'} → ${b.segs.at(-1).to||'?'}`:type;
+ else Object.assign(b,{date:o.date||'',time:o.time||'',endDate:o.endDate||'',end:o.end||'',placeId:''});
+ const dup=bks.find(y=>y.type===type&&y.status!=='storniert'&&((b.ref&&y.ref===b.ref)||(sg?y.segs?.[0]?.nr&&y.segs[0].nr===b.segs[0]?.nr&&y.segs[0].date===b.segs[0]?.date:y.date===b.date&&norm(y.title)===norm(b.title))));
+ if(dup&&!confirm(dupMsg(dup)))return false;
+ await D.putAll([['bookings',b],['docs',doc(b.id,DOC_OF[kind])],...mkItems(b).map(i=>['items',i])]);
+ toast(`${type} gespeichert.`);return true}
+
+/** Dokument einlesen: Foto, Scan oder PDF wählen, lesen (auf dem Gerät), Art erkennen, Felder zur Prüfung vorbefüllen und speichern.
+ *  Muss synchron aus einem Tippen heraus aufgerufen werden (Dateiauswahl). Nichts verlässt das Gerät; nur der Name samt Adresse einer Unterkunft wird später für die Position gesucht. */
+export function importDoc(t,after=route){
+ const f=document.createElement('input');f.type='file';f.accept='application/pdf,image/*';
+ f.onchange=async()=>{const x=f.files[0];if(!x)return;
+  const r=await readDoc(x);if(!r)return;
+  const year=+(t.start||'').slice(0,4)||0,[pls,bks]=await Promise.all([rows('places',t.id),rows('bookings',t.id)]);
+  let kind=null;
+  for(;;){
+   const p=parseDocument(r.text,{year,kind});
+   const o=await review(t,x,r,p,bks);if(!o)return;
+   if(o.kind!==p.kind){kind=o.kind;continue}
+   if(await saveDoc(t,x,r,p.kind,o,pls,bks))after();
+   return}};
  f.click()}
 
 export async function bookTab(c,t){
  const bk=(await rows('bookings',t.id)).sort((a,b)=>bdate(a).localeCompare(bdate(b))),act=bk.filter(b=>b.status!=='storniert'),tot=L.sumByCurrency(act.filter(b=>b.price!=null)),eur=S.eur?L.totalEur(tot,S.rates):null;
  const ST={bestätigt:'ok',offen:'wn',storniert:'no'},sub=b=>`${esc(b.type)} · ${fd(bdate(b))}${b.endDate&&b.endDate!==b.date?' → '+fd(b.endDate):''}${b.price!=null?' · '+cost(b):''}`;
- c.innerHTML=`<div class="row"><div><h2 style="margin:.2em 0 0">Buchungen</h2></div><button class="sm" data-inv>${ic('receipt',18)} Rechnung einlesen</button></div>`
+ c.innerHTML=`<div class="row"><div><h2 style="margin:.2em 0 0">Buchungen</h2></div><button class="sm" data-inv>${ic('scan',18)} Dokument einlesen</button></div>`
   +sum(bk.length?`${bk.length} ${bk.length===1?'Buchung':'Buchungen'}`:'',act.length&&act.some(b=>b.paid)?`${act.filter(b=>b.paid).length} bezahlt`:'',eur!=null?'ca. '+Math.round(eur).toLocaleString('de-DE')+' €':'')
   +(bk.map(b=>card('booking',b.id,esc(b.title),sub(b),badgeIc(b.type),`<span class="bds">${bdg(b.status,ST[b.status]||'')}${b.paid&&b.status!=='storniert'?bdg('bezahlt','ok'):''}</span>`)).join('')||'<p class="mut">Noch keine Buchungen. Tippe auf +.</p>')+fab
  // Fehlende Wechselkurse online nachholen (Originalbeträge bleiben unberührt); danach neu zeichnen

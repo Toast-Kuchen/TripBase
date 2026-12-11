@@ -90,9 +90,10 @@ describe('Rechnung einlesen',()=>{
   await submit(page);await settle(page);
   const b=(await dbAll(page,'bookings')).find(x=>x.title==='Sukhumvit Boutique Hotel');ok(b);assert.equal(b.cur,'THB')});
 
- it('Scan ohne Text: Hinweis, Eingabe von Hand, PDF wird trotzdem gespeichert',async()=>{
+ it('Scan ohne Text: Hinweis, Art wählen, Eingabe von Hand, PDF wird trotzdem gespeichert',async()=>{
   await tab('bookings');await pick('Scan.pdf',C);
-  ok((await txt('#dlg')).includes('kein lesbarer Text'),(await txt('#dlg')).slice(0,200));
+  ok((await txt('#dlg')).includes('kaum Text erkannt'),(await txt('#dlg')).slice(0,200));
+  await page.selectOption('#dlg[open] [name=kind]','unterkunft');await page.waitForSelector('#dlg[open] [name=title]');
   assert.equal(await val('title'),'');
   await fill(page,{title:'Pension Handarbeit',date:addDays(START,3),endDate:addDays(START,4)});await submit(page);await settle(page);
   const b=(await dbAll(page,'bookings')).find(x=>x.title==='Pension Handarbeit');ok(b);

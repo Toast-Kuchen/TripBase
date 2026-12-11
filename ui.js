@@ -53,7 +53,7 @@ export const optList=(list,none)=>[['',none],...list.map(x=>[x.id,x.name||x.titl
 const segHtml=(s,rg)=>`<div class="seg card"><input type="hidden" name="si" value="${esc(s.id||'')}"><div class="fg"><label>Von<input name="sf" value="${esc(s.from||'')}"></label><label>Nach<input name="sto" value="${esc(s.to||'')}"></label></div><div class="fg"><label>Abflug/Abfahrt am<input type="date" name="sd"${rg} value="${s.date||''}"></label><label>Uhrzeit<input type="time" name="sz" value="${s.time||''}"></label></div><div class="fg"><label>Ankunft am<input type="date" name="se"${rg} value="${s.endDate||''}"></label><label>Uhrzeit<input type="time" name="sy" value="${s.end||''}"></label></div><label>Nummer (z. B. Flugnummer)<input name="sn" value="${esc(s.nr||'')}"></label><button type="button" data-rm>Segment entfernen</button></div>`;
 
 /** Allgemeines Formular im Dialog. Gibt das geänderte Objekt zurück oder null bei Abbruch.
- *  Felder: {k,l,t:'text|date|time|number|select|textarea|checkbox|segs|password|info',r:pflicht,h:halbe Breite,o:Optionen}; info zeigt nur den Text l.
+ *  Felder: {k,l,t:'text|date|time|number|select|textarea|checkbox|segs|password|info',r:pflicht,h:halbe Breite,o:Optionen,sw:Auswahl schließt den Dialog sofort mit den Eingaben}; info zeigt nur den Text l.
  *  Sonderwerte im Objekt: __t = Reise (Datumsgrenzen), __d = Standarddatum. */
 export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
  const d=$(el),fl=fields.filter(Boolean),trip=v.__t||null,rg=trip?` min="${trip.start}" max="${trip.end}"`:'';
@@ -62,7 +62,7 @@ export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
   if(f.t==='info')return`<p class="mut" style="white-space:pre-wrap">${esc(f.l)}</p>`;
   if(f.t==='segs'){const sg=v.segs?.length?v.segs:[{date:v.__d}];return`<div id="segs">${sg.map(s=>segHtml(s,rg)).join('')}</div><button type="button" id="sa">+ Segment hinzufügen</button>`}
   let inp;
-  if(f.t==='select')inp=`<select ${n}>${f.o.map(o=>{const[a,b]=Array.isArray(o)?o:[o,o];return`<option value="${esc(a)}"${String(a)===String(x)?' selected':''}>${esc(b)}</option>`}).join('')}</select>`;
+  if(f.t==='select')inp=`<select ${n}${f.sw?' data-sw':''}>${f.o.map(o=>{const[a,b]=Array.isArray(o)?o:[o,o];return`<option value="${esc(a)}"${String(a)===String(x)?' selected':''}>${esc(b)}</option>`}).join('')}</select>`;
   else if(f.t==='textarea')inp=`<textarea ${n} rows="3">${esc(x)}</textarea>`;
   else if(f.t==='checkbox')inp=`<input type="checkbox" ${n}${x?' checked':''}>`;
   else{const i=`<input ${n} type="${f.t||'text'}"${f.t==='number'?' step="any"':''}${f.t==='date'?rg:''}${f.t==='password'?' autocomplete="new-password"':''} value="${esc(x)}">`;
@@ -90,6 +90,7 @@ export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
  if(ps)ps.onchange=async()=>{
   if(ps.value==='__s'){const p=await searchPlace(trip);if(p&&p!=='manual'){ps.insertBefore(new Option(p.title,p.id),ps.lastElementChild);ps.value=p.id;fill(p.title)}else ps.value=v.placeId||''}
   else if(ps.value)fill(ps.selectedOptions[0].text)};
+ const sw=d.querySelector('[data-sw]');if(sw)sw.onchange=()=>{d.returnValue='ok';d.close()};
  const fm=d.querySelector('form');
  fm.onclick=e=>{const k=e.target.dataset?.clr;if(k){const i=q(k);i.value='';i.dispatchEvent(new Event('change'))}};
  fm.addEventListener('submit',e=>{if(!trip||e.submitter?.value==='no')return;

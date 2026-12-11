@@ -1,0 +1,150 @@
+// Dokument einlesen: Fotos und Scans (Texterkennung auf dem Gerät), Zuschneiden/Drehen, Flug, Mietwagen, Ticket, Unterkunft, sonstige Dokumente.
+// Alle Bilder und PDFs werden im Test erzeugt (Chromium), alle Angaben sind erfunden.
+import{describe,it,before,after,beforeEach}from'node:test';
+import assert from'node:assert/strict';
+import{launch,fill,submit,goto,dbAll,settle,setOffline,addDays,outbound}from'./support.mjs';
+
+let env,page,base,TRIP,START,END;
+const ok=(c,m)=>assert.ok(c,m);
+const txt=async(sel='#app')=>(await page.locator(sel).first().innerText()).replace(/\s+/g,' ');
+const tab=async t=>{await goto(page,base,`/trip/${TRIP}/${t}`);await settle(page)};
+const de=d=>d.split('-').reverse().join('.');
+const val=n=>page.inputValue(`#dlg[open] [name="${n}"]`);
+const closeDlg=async()=>{for(const s of['#dlg','#dlg2'])if(await page.locator(`${s}[open]`).count())await page.keyboard.press('Escape')};
+
+/** Foto einer Seite: Zeilen als Text auf Papier (leicht geneigt), optional um 90° gedreht; liefert PNG-Bytes. */
+const shot=async(lines,{rot=0,tilt=0}={})=>{
+ const g=await env.browser.newPage();
+ const b64=await g.evaluate(({lines,rot,tilt})=>{
+  const c=document.createElement('canvas');c.width=1000;c.height=1300;const x=c.getContext('2d');x.fillStyle='#cfc9bd';x.fillRect(0,0,1000,1300);
+  x.save();x.translate(500,650);x.rotate(tilt*Math.PI/180);x.translate(-440,-580);x.fillStyle='#fbfaf6';x.fillRect(0,0,880,1160);x.fillStyle='#222';x.font='34px Arial, "Liberation Sans", sans-serif';
+  lines.forEach((t,i)=>x.fillText(t,40,90+i*78));x.restore();
+  if(!rot)return c.toDataURL('image/png').split(',')[1];
+  const o=document.createElement('canvas');o.width=1300;o.height=1000;const y=o.getContext('2d');y.translate(rot===90?1300:0,rot===90?0:1000);y.rotate(rot*Math.PI/180);y.drawImage(c,0,0);
+  return o.toDataURL('image/png').split(',')[1]},{lines,rot,tilt});
+ await g.close();return Buffer.from(b64,'base64')};
+const pdf=async html=>{const g=await env.browser.newPage();await g.setContent(`<meta charset="utf-8"><style>body{font:12pt Arial;margin:20mm}</style>${html}`);const b=await g.pdf({format:'A4'});await g.close();return b};
+
+/** Datei wählen (Knopf „Dokument einlesen“ in Buchungen). */
+const choose=async(name,buf,mime)=>{const[fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('[data-inv]')]);await fc.setFiles({name,mimeType:mime,buffer:buf})};
+/** Foto wählen, im Zuschneideblatt „Lesen“ tippen und auf den Prüfdialog warten. */
+const photo=async(name,buf,sheet)=>{await choose(name,buf,'image/png');await page.waitForSelector('#dlg2[open] #crc');if(sheet)await sheet();await page.click('#dlg2[open] [data-c=ok]');await page.waitForSelector('#dlg[open] [name=docName]',{timeout:60000})};
+const file=async(name,buf)=>{await choose(name,buf,'application/pdf');await page.waitForSelector('#dlg[open] [name=docName]',{timeout:60000})};
+const title=()=>page.locator('#dlg[open] h2').innerText();
+const docs=()=>page.evaluate(()=>new Promise(res=>{const r=indexedDB.open('reiseplaner');r.onsuccess=()=>{const q=r.result.transaction('docs').objectStore('docs').getAll();q.onsuccess=()=>res(q.result.map(d=>({id:d.id,name:d.name,type:d.type,bookingId:d.bookingId,kind:d.kind,date:d.date,text:d.text,size:d.blob?.size})))}}));
+
+describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
+ before(async()=>{env=await launch();page=env.page;base=env.base;
+  await page.goto(base);await goto(page,base,'/settings');await page.click('#ds');await page.waitForTimeout(500);
+  const t=(await dbAll(page,'trips'))[0];TRIP=t.id;START=t.start;END=t.end});
+ after(async()=>{await env.close()});
+ beforeEach(async()=>{if(page)await closeDlg()});
+
+ it('Foto einer Unterkunfts-Rechnung, offline: Zuschneideblatt, Lesen, Prüfdialog, Speichern',async()=>{
+  const img=await shot(['Hotel Seeblick Beispiel','Musterstrasse 12','12345 Beispielstadt','Rechnung Nr. RE-2027-0815',`Anreise: ${de(addDays(START,1))}`,`Abreise: ${de(addDays(START,5))}`,'2 Zimmer, 4 Naechte','Gesamtbetrag: 482,50 EUR'],{tilt:3});
+  await goto(page,base,'/');await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await page.waitForSelector('.card.trip');
+  await setOffline(env.ctx,true);await page.reload();await page.waitForSelector('.card.trip');
+  await tab('bookings');outbound.length=0;
+  const n0=(await dbAll(page,'bookings')).length;
+  await photo('IMG_0001.png',img,async()=>{
+   const h=await page.locator('#crb [data-h=nw]').boundingBox(),cx=h.x+h.width/2,cy=h.y+h.height/2;
+   await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+8,cy+10,{steps:4});await page.mouse.up();
+   const left=await page.locator('#crb').evaluate(e=>parseFloat(e.style.left));ok(left>0,'Rahmen lässt sich ziehen: '+left);
+   await page.click('#dlg2[open] [data-c=rr]');await page.click('#dlg2[open] [data-c=rl]');
+   await page.click('#dlg2[open] [data-c=au]');
+   const w=await page.locator('#crb').evaluate(e=>parseFloat(e.style.width));ok(w<100&&w>30,'Automatisch setzt einen Rahmen: '+w)});
+  assert.equal(await title(),'Rechnung prüfen');
+  ok((await txt('#dlg')).includes('Per Texterkennung gelesen'),(await txt('#dlg')).slice(0,200));
+  assert.equal(await val('title'),'Hotel Seeblick Beispiel');ok((await val('address')).startsWith('Musterstrasse 12'),await val('address'));
+  assert.equal(await val('date'),addDays(START,1));assert.equal(await val('endDate'),addDays(START,5));
+  assert.equal(await val('price'),'482.5');assert.equal(await val('ref'),'RE-2027-0815');assert.equal(await val('docName'),'IMG_0001.png');
+  await submit(page);await settle(page);
+  const b=(await dbAll(page,'bookings')).find(x=>x.title==='Hotel Seeblick Beispiel');ok(b,'Buchung gespeichert');assert.equal((await dbAll(page,'bookings')).length,n0+1);
+  assert.equal(b.type,'Unterkunft');assert.equal(b.price,482.5);
+  const d=(await docs()).find(x=>x.bookingId===b.id);ok(d,'Foto hängt an der Buchung');assert.equal(d.type,'image/png');assert.equal(d.kind,'Rechnung');ok(d.text.includes('Seeblick')&&d.text.includes('RE-2027-0815'),'erkannter Text gespeichert');
+  assert.equal(d.size,img.length,'Original bleibt unverändert');
+  await page.waitForTimeout(400);
+  const out=outbound.map(o=>o.url+' '+o.body).join('\n');ok(!/482|RE-2027|Rechnung|IMG_0001|\.png|Gesamtbetrag/i.test(out),'gesendet wurde: '+out.slice(0,300));
+  await setOffline(env.ctx,false)});
+
+ it('Flugbestätigung als PDF: Art Flug, zwei Flüge im Prüfdialog, Plan-Einträge',async()=>{
+  const a=addDays(START,1),b=addDays(START,6);
+  const f=await pdf(`<h2>Buchungsbestätigung</h2><p>Buchungscode (PNR): <b>XK4P2Q</b></p><p>Passagier: MUSTERMANN/ERIKA FRAU</p>
+   <p>Flug LH 1234<br>Abflug: Frankfurt (FRA) Fr, ${de(a)} 07:25<br>Ankunft: Lissabon (LIS) Fr, ${de(a)} 09:40</p>
+   <p>Flug LH 1235<br>Abflug: Lissabon (LIS) Do, ${de(b)} 16:10<br>Ankunft: Frankfurt (FRA) Do, ${de(b)} 20:25</p><p>Gesamtpreis: 312,40 EUR</p>`);
+  await tab('bookings');const n0=(await dbAll(page,'bookings')).length;
+  await file('Flug Lissabon.pdf',f);
+  assert.equal(await title(),'Flug prüfen');ok((await txt('#dlg')).includes('Alles gefunden'),(await txt('#dlg')).slice(0,200));
+  assert.equal(await page.locator('#dlg[open] .seg').count(),2);
+  assert.equal(await page.locator('#dlg[open] [name=sf]').nth(0).inputValue(),'Frankfurt (FRA)');assert.equal(await page.locator('#dlg[open] [name=sn]').nth(1).inputValue(),'LH 1235');
+  assert.equal(await page.locator('#dlg[open] [name=sd]').nth(1).inputValue(),b);assert.equal(await page.locator('#dlg[open] [name=sz]').nth(0).inputValue(),'07:25');
+  assert.equal(await val('ref'),'XK4P2Q');assert.equal(await val('provider'),'Lufthansa');assert.equal(await val('price'),'312.4');
+  await submit(page);await settle(page);
+  const bk=(await dbAll(page,'bookings')),x=bk.find(y=>y.type==='Flug'&&y.ref==='XK4P2Q');ok(x,'Flug gespeichert');assert.equal(bk.length,n0+1);assert.equal(x.segs.length,2);ok(x.segs.every(s=>s.id),'Segmente mit Kennung');
+  assert.equal(x.title,'Flug: Frankfurt (FRA) → Frankfurt (FRA)');
+  const it=(await dbAll(page,'items')).filter(i=>i.bookingId===x.id&&i.auto);assert.equal(it.length,2);ok(it.some(i=>i.date===a&&i.time==='07:25'),'Plan-Eintrag Hinflug');
+  const d=(await docs()).find(y=>y.bookingId===x.id);ok(d&&d.kind==='Buchungsbestätigung'&&d.type==='application/pdf'&&/XK4P2Q/.test(d.text),'Dokument mit Text')});
+
+ it('Scan-PDF (nur Bild) eines Mietwagens: Texterkennung, Prüfdialog „Mietwagen“',async()=>{
+  const a=addDays(START,2),b=addDays(START,4);
+  const img=await shot(['Mietwagen-Bestätigung','Anbieter: Sixt','Reservierungsnummer: 8847-221-903',`Abholung: Lissabon Flughafen  ${de(a)} 10:00 Uhr`,`Rückgabe: Lissabon Flughafen  ${de(b)} 18:30 Uhr`,'Fahrzeug: VW Polo oder ähnlich','Gesamtpreis 214,00 EUR']);
+  const sc=await pdf(`<img src="data:image/png;base64,${img.toString('base64')}" style="width:170mm">`);
+  await tab('bookings');await file('Scan Mietwagen.pdf',sc);
+  assert.equal(await title(),'Mietwagen prüfen');ok((await txt('#dlg')).includes('Per Texterkennung gelesen'),(await txt('#dlg')).slice(0,200));
+  assert.equal(await val('date'),a);assert.equal(await val('time'),'10:00');assert.equal(await val('endDate'),b);assert.equal(await val('end'),'18:30');
+  assert.equal(await val('ref'),'8847-221-903');assert.equal(await val('provider'),'Sixt');assert.equal(await val('price'),'214');
+  ok((await val('title')).startsWith('Sixt Mietwagen'),await val('title'));
+  await submit(page);await settle(page);
+  const x=(await dbAll(page,'bookings')).find(y=>y.type==='Mietwagen'&&y.ref==='8847-221-903');ok(x);assert.equal(x.date,a);assert.equal(x.endDate,b);
+  const it=(await dbAll(page,'items')).filter(i=>i.bookingId===x.id);ok(it.length>=1&&it.every(i=>i.auto),'Plan-Eintrag vorhanden')});
+
+ it('Quer liegendes Foto einer Eintrittskarte wird von selbst gedreht',async()=>{
+  const d=addDays(START,3);
+  const img=await shot(['E-Ticket','Veranstaltung: Oceanario de Lisboa',`Datum: ${de(d)}`,'Einlass: 10:00 Uhr','Beginn: 10:30 Uhr','Ort: Esplanada Dom Carlos','Bestellnummer: 4711-0815','Gesamt: 38,00 EUR'],{rot:90});
+  await tab('bookings');await photo('Ticket quer.png',img);
+  assert.equal(await title(),'Eintrittskarte prüfen');
+  ok((await val('title')).startsWith('Oceanario de Lisboa'),await val('title'));assert.equal(await val('date'),d);assert.equal(await val('time'),'10:30');
+  assert.equal(await val('ref'),'4711-0815');assert.equal(await val('price'),'38');
+  await submit(page);await settle(page);
+  const x=(await dbAll(page,'bookings')).find(y=>y.type==='Eintrittskarte'&&y.ref==='4711-0815');ok(x);assert.equal(x.date,d);
+  ok((await dbAll(page,'items')).some(i=>i.bookingId===x.id&&i.type==='Ticket'),'Plan-Eintrag als Ticket')});
+
+ it('Sonstiges Dokument: Art und Datum geraten, Zuordnung im Dialog, Text durchsuchbar',async()=>{
+  const dd=addDays(START,-20);
+  const img=await shot(['Reiseversicherung Mustertarif',`Versicherungsschein vom ${de(dd)}`,'Police Nr. 99-123456','Auslandsreise-Krankenversicherung','fuer 2 Personen']);
+  await tab('docs');
+  const[fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('[data-inv]')]);await fc.setFiles({name:'Police.png',mimeType:'image/png',buffer:img});
+  await page.waitForSelector('#dlg2[open] #crc');await page.click('#dlg2[open] [data-c=ok]');await page.waitForSelector('#dlg[open] [name=docName]',{timeout:60000});
+  assert.equal(await title(),'Dokument ablegen');assert.equal(await val('docKind'),'Versicherung');assert.equal(await val('date'),dd);
+  const bk=(await dbAll(page,'bookings')).find(y=>y.type==='Flug');await page.selectOption('#dlg[open] [name=bookingId]',bk.id);
+  await submit(page);await settle(page);
+  const x=(await docs()).find(y=>y.name==='Police.png');ok(x,'Dokument gespeichert');assert.equal(x.kind,'Versicherung');assert.equal(x.date,dd);assert.equal(x.bookingId,bk.id);ok(/Auslandsreise/.test(x.text),x.text);
+  // Suche im erkannten Text
+  await page.fill('#dsq','auslandsreise');ok(await page.locator('#dl [data-k=doc]:visible').count()===1,'Treffer im Text');
+  await page.fill('#dsq','zzzxyz');ok(await page.locator('#dl [data-k=doc]:visible').count()===0,'kein Treffer');
+  await page.fill('#dsq','');
+  await page.locator('#dl [data-k=doc]',{hasText:'Police.png'}).click();
+  ok((await txt('#dlg[open]')).includes('Erkannter Text'),'Detailblatt zeigt den Text');ok((await txt('#dlg[open]')).includes('Versicherung'));
+  await page.keyboard.press('Escape')});
+
+ it('Art im Dialog ändern liest das Dokument neu; Abbrechen speichert nichts',async()=>{
+  const f=await pdf(`<p>Flug LH 77<br>Abflug: Berlin (BER) ${de(addDays(START,1))} 06:00<br>Ankunft: Wien (VIE) ${de(addDays(START,1))} 07:30</p><p>Buchungscode: ABC123</p>`);
+  await tab('bookings');const b0=(await dbAll(page,'bookings')).length,d0=(await docs()).length;
+  await file('Flug.pdf',f);assert.equal(await title(),'Flug prüfen');
+  await page.selectOption('#dlg[open] [name=kind]','sonstig');
+  await page.waitForFunction(()=>document.querySelector('#dlg[open] h2')?.textContent==='Dokument ablegen');
+  assert.equal(await val('docName'),'Flug.pdf');await page.keyboard.press('Escape');
+  assert.equal((await dbAll(page,'bookings')).length,b0);assert.equal((await docs()).length,d0);
+  // Zuschneideblatt abbrechen
+  await choose('x.png',await shot(['Irgendein Text hier']),'image/png');await page.waitForSelector('#dlg2[open] #crc');await page.click('#dlg2[open] [data-c=no]');
+  await page.waitForTimeout(300);ok(!(await page.locator('#dlg[open]').count()),'kein Prüfdialog nach Abbruch');assert.equal((await docs()).length,d0)});
+
+ it('Leeres Foto: Hinweis statt Absturz, von Hand weiter',async()=>{
+  const g=await env.browser.newPage();const blank=Buffer.from(await g.evaluate(()=>{const c=document.createElement('canvas');c.width=600;c.height=800;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,600,800);return c.toDataURL('image/png').split(',')[1]}),'base64');await g.close();
+  await tab('bookings');await photo('leer.png',blank);
+  ok((await txt('#dlg')).includes('kaum Text erkannt'),(await txt('#dlg')).slice(0,200));assert.equal(await title(),'Dokument ablegen');
+  await page.selectOption('#dlg[open] [name=kind]','unterkunft');await page.waitForFunction(()=>document.querySelector('#dlg[open] h2')?.textContent==='Rechnung prüfen');
+  await fill(page,{title:'Pension Handarbeit',date:addDays(START,3),endDate:addDays(START,4)});await submit(page);await settle(page);
+  const b=(await dbAll(page,'bookings')).find(x=>x.title==='Pension Handarbeit');ok(b);ok((await docs()).some(d=>d.bookingId===b.id&&d.name==='leer.png'));
+  ok(env.errors.every(e=>!/pageerror/.test(e)),env.errors.join('\n'))});
+});

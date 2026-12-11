@@ -151,7 +151,7 @@ export function place(text){
  if(!r.address){
   const cand=[];
   for(let i=0;i<ln.length;i++){
-   const a=ln[i+1]!=null?addr(ln[i],ln[i+1]):'';if(a){cand.push({a,i});continue}
+   const nl=ln[i]?ln.slice(i+1,i+4).find(l=>l):'',a=nl?addr(ln[i],nl):'';if(a){cand.push({a,i});continue}
    if(ST2.test(ln[i])&&/\b\d{4,6}\b/.test(ln[i])){cand.push({a:ln[i],i});continue}
    const p=parts(ln[i]),z=p.findIndex(x=>ZIP.test(x)||ZIP2.test(x));
    if(p.length>=2&&z>0&&(ST1.test(p[z-1])||ST2.test(p[z-1]))){cand.push({a:`${p[z-1]}, ${p[z]}`,i});continue}

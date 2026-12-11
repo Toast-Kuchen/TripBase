@@ -91,3 +91,5 @@ dialog{max-height:88vh;overflow:auto}.fg{display:grid;grid-template-columns:1fr 
 .crb [data-h=nw]{left:-6px;top:-6px}.crb [data-h=ne]{right:-6px;top:-6px}.crb [data-h=sw]{left:-6px;bottom:-6px}.crb [data-h=se]{right:-6px;bottom:-6px}
 .crb [data-h=n]{left:calc(50% - 17px);top:-6px}.crb [data-h=s]{left:calc(50% - 17px);bottom:-6px}.crb [data-h=w]{left:-6px;top:calc(50% - 17px)}.crb [data-h=e]{right:-6px;top:calc(50% - 17px)}
 .crh{margin:4px 0 0;font-size:.85rem}.crf{justify-content:flex-end;gap:8px;margin-top:12px}.crf button{flex:0 0 auto}
+.dtx{margin-top:10px}.dtx summary{cursor:pointer;color:var(--acc);font-size:.9rem}.dtx pre{white-space:pre-wrap;word-break:break-word;font:.78rem/1.4 ui-monospace,monospace;max-height:40vh;overflow:auto;background:var(--bg);border-radius:10px;padding:8px;margin:6px 0 0}
+progress{width:100%;height:10px;accent-color:var(--acc)}

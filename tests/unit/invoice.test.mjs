@@ -202,3 +202,8 @@ test('Mietvertragsnummer, Anzahlung wird nicht der Gesamtbetrag, „Paid by cred
   assert.equal(r.ref, 'FW-2026-17'); assert.equal(r.price, 770); assert.equal(r.inTime, '16:00'); assert.equal(r.outTime, '10:00');
   assert.equal(V.parseInvoice('Grand Total THB 18,832.00\nPaid by credit card.').paid, true);
 });
+
+test('Texterkennung: Leerzeile zwischen Straße und Ort stört die Adresse nicht', () => {
+  const r = V.parseInvoice('Hotel Seeblick Beispiel\n\nMusterstrasse 12\n\n12345 Beispielstadt\nRechnung Nr. RE-2027-0815\nAnreise: 04.02.2027\nAbreise: 08.02.2027\nGesamtbetrag: 482,50 EUR');
+  assert.equal(r.address, 'Musterstrasse 12, 12345 Beispielstadt'); assert.equal(r.name, 'Hotel Seeblick Beispiel'); assert.equal(r.price, 482.5);
+});

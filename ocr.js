@@ -31,8 +31,8 @@ const gray=c=>{const x=c.getContext('2d',{willReadFrequently:true}),d=x.getImage
 
 /** Analyse einer Ansicht: Neigung der Zeilen, Zeilen-/Spaltenverhältnis (Seite liegt quer?), Schrift-Rahmen, Schärfe. Arbeitet auf höchstens 1000 px. */
 export function analyze(src,k=0,crop=null){
- const c=render(src,{k,crop,max:1000}),w=c.width,h=c.height,g=gray(c),sharp=P.sharpness(g,w,h);
- P.flatten(g,w,h);const m=P.ink(g,w,h);
+ const c=render(src,{k,crop,max:1000}),w=c.width,h=c.height,g=gray(c);
+ P.flatten(g,w,h);P.stretch(g);const sharp=P.sharpness(g,w,h),m=P.ink(g,w,h);
  return{skew:P.skewAngle(m,w,h),ratio:P.lineRatio(m,w,h),box:P.inkBox(m,w,h),sharp}}
 
 /** Aufbereitetes Bild für die Erkennung: gedreht, zugeschnitten, geradegestellt, Beleuchtung ausgeglichen, Kontrast gestreckt, nachgeschärft; als Graustufen-Leinwand. */
