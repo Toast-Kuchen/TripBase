@@ -1,0 +1,1 @@
+Deutsche Sprachdaten (deu.traineddata.gz, „tessdata_best“ der Tesseract-Projekte, Apache-2.0) aus dem npm-Paket @tesseract.js-data/deu 1.0.0 (MIT). Unverändert übernommen.

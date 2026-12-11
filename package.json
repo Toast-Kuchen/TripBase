@@ -14,8 +14,11 @@
     "verify": "npm run check && npm test && npm run build"
   },
   "dependencies": {
+    "@tesseract.js-data/deu": "1.0.0",
     "leaflet": "1.9.4",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
     "fake-indexeddb": "6.0.0",

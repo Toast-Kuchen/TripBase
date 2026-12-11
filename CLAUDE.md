@@ -12,7 +12,7 @@ Version 6.2.0, Datenschema 3. Sprache von Oberfläche, Kommentaren, Doku und Com
 
 - **Vanilla-JavaScript mit ES-Modulen. Kein Framework, kein TypeScript, kein Bundler.** Keine neuen Laufzeit-Abhängigkeiten einführen.
 - Die Dateien im Wurzelverzeichnis *sind* die ausgelieferten Dateien. Der Build kopiert sie nur nach `dist/` und stempelt die Service-Worker-Version.
-- Laufzeit-Abhängigkeiten (beide lokal unter `vendor/`, kein CDN; neu erzeugen mit `npm run vendor`, `vendor/` nicht von Hand bearbeiten): Leaflet 1.9.4 (Karte) und seit 6.1.0 auf ausdrücklichen Wunsch pdf.js 6.5.438, Legacy-Build (PDF-Text für „Rechnung einlesen“). Weitere nur auf Auftrag.
+- Laufzeit-Abhängigkeiten (alle lokal unter `vendor/`, kein CDN; neu erzeugen mit `npm run vendor`, `vendor/` nicht von Hand bearbeiten): Leaflet 1.9.4 (Karte) und seit 6.1.0 auf ausdrücklichen Wunsch pdf.js 6.5.438, Legacy-Build (PDF-Text für „Rechnung einlesen“) sowie seit 6.3.0 auf ausdrücklichen Wunsch Tesseract.js 7.0.0 mit Kern 7.0.0 (nur LSTM, mit und ohne SIMD) und den deutschen Sprachdaten (`@tesseract.js-data/deu`, `4.0.0_best_int`) für die Texterkennung von Fotos und Scans, alles unter `vendor/tesseract/` und im Precache (ca. 7 MB). Weitere nur auf Auftrag. Tesseract wird nur mit lokalen Pfaden gestartet (`workerPath`, `corePath`, `langPath`, `cacheMethod:'none'`), niemals ohne – sonst lädt es von einem CDN.
 - `.npmrc` setzt `omit=optional`, damit pdf.js sein natives Canvas-Paket (nur für Node) nicht mitinstalliert. Nicht entfernen.
 - Dev-Abhängigkeiten: `fake-indexeddb` (Unit-Tests), `playwright-core` (E2E, nutzt installiertes Chrome, lädt keine Browser).
 - Node ≥ 20.
