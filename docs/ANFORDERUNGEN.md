@@ -48,6 +48,7 @@ Alle Browser-Tests laufen in Chrome mit nachgebildeten externen Diensten; **nich
 | § | Anforderung | Status | Anmerkung |
 |---|---|---|---|
 | E1 | Rechnung/Bestätigung einer Unterkunft (PDF mit Text) einlesen und als Ort, Buchung, Plan-Einträge und Dokument ablegen (Erweiterung 6.1.0, Wunsch des Nutzers) | ja, getestet, mit Einschränkungen | `invoice.js`, `bookings.js`. Unit-Tests mit erfundenen Rechnungen; Browser-Tests mit echten, in Chromium erzeugten PDFs (offline, Duplikat, Scan, defektes PDF, Datum außerhalb der Reise, Datenschutz der gesendeten Anfragen). Fotos/Scans werden **nicht** gelesen, siehe `EINSCHRAENKUNGEN.md` |
+| E2 | Oberfläche übersichtlicher: Icons, Zähler an den Reitern, Übersicht mit Kacheln, Status-Schilder, gebündelte Menüs (Erweiterung 6.2.0, Wunsch des Nutzers; weitere Stufen geplant: weniger Reiter, Optik-Feinschliff, gegliederte Einstellungen) | ja, getestet (Struktur), Optik nur von Hand angesehen | `icons.js`, `ui.js`, `tabs.js`, `bookings.js`, `plan.js`, `sheet.js`, `style.css`. Browser-Tests `ui.test.mjs`, Unit-Tests `icons.test.mjs`. Kein Test auf iPhone-Safari |
 
 ## Nicht umgesetzt (Abschnitte 8 und 9)
 

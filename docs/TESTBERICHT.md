@@ -1,6 +1,6 @@
 # Testbericht
 
-Version 6.1.0 · Umgebung: Linux (Container), Node.js v22.23.5, Google Chrome for Testing 158.0.8127.107 (Playwright-core 1.49.1 steuert das installierte Chrome), Python 3.13 (nur für einen Gegentest der ZIP-Lesefunktion).
+Version 6.2.0 · Umgebung: Linux (Container), Node.js v22.23.5, Google Chrome for Testing 158.0.8127.107 (Playwright-core 1.49.1 steuert das installierte Chrome), Python 3.13 (nur für einen Gegentest der ZIP-Lesefunktion).
 
 **Wichtigste Einschränkung:** Es wurde **nicht** auf einem iPhone, in Safari oder mit WebKit getestet. Alle externen Dienste (Photon, Overpass, Wikipedia/Commons, Open-Meteo, frankfurter, OSM-Kacheln) sind in den Browser-Tests durch feste Antworten ersetzt; der Google-Proxy wurde nur gegen nachgebildete Google-Antworten geprüft. Es gab keine Live-Abfragen.
 
@@ -8,11 +8,11 @@ Version 6.1.0 · Umgebung: Linux (Container), Node.js v22.23.5, Google Chrome fo
 
 | Prüfung | Befehl | Ergebnis |
 |---|---|---|
-| Statische Prüfung (Syntax, Imports, Precache-Liste, Versionsabgleich, Schlüsselmuster) | `npm run check` | ok: 36 JS-Dateien, 17 App-Module, 33 Precache-Einträge |
-| Unit-Tests (Node) | `npm test` | **57 von 57 bestanden** (lib 14, db 8, backup 6, zip 5, worker 5, invoice 19), ca. 0,6 s |
-| Browser-Tests (Chrome, 390 × 844, Europe/Berlin) | `npm run test:e2e` | **50 von 50 bestanden** (ca. 53 s), in sechs von sieben vollständigen Läufen. In einem Lauf schlug einmal der bereits vorhandene Test „Läuft offline: Seite neu laden …“ fehl; die Fehlermeldung wurde nicht gesichert, der Test bestand danach 4 × einzeln und in 4 weiteren vollständigen Läufen. Vermutet wird Zeitdruck, weil die Testdateien parallel auf zwei Prozessorkernen laufen; **die Ursache ist nicht geklärt**. 0 übersprungen |
-| Produktionsbuild | `npm run build` | ok: 34 Dateien, 2174 KB (davon pdf.js ca. 1,9 MB), Cache-Version `reiseplaner-f28d2dfd3c69` |
-| Reproduzierbarkeit | `dist/` gelöscht und zweimal gebaut, Prüfsumme über alle Dateien | **identisch** (SHA-256 über alle Dateien beginnt mit `ad05f8a3ddda32ed`) |
+| Statische Prüfung (Syntax, Imports, Precache-Liste, Versionsabgleich, Schlüsselmuster) | `npm run check` | ok: 39 JS-Dateien, 18 App-Module, 34 Precache-Einträge |
+| Unit-Tests (Node) | `npm test` | **62 von 62 bestanden** (lib 14, db 8, backup 6, zip 5, worker 5, invoice 19, icons 5), ca. 0,6 s |
+| Browser-Tests (Chrome, 390 × 844, Europe/Berlin) | `npm run test:e2e` | **60 von 60 bestanden** (ca. 55 s). Zwei vollständige Läufe in Folge ohne Ausfall (Stufe 1 der Oberfläche); der früher gemeldete einmalige Ausfall des Tests „Läuft offline …“ (Version 6.1.0) ist damit nicht erklärt, nur nicht erneut aufgetreten |
+| Produktionsbuild | `npm run build` | ok: 35 Dateien, 2190 KB (davon pdf.js ca. 1,9 MB), Cache-Version `reiseplaner-cdc31ddf8a3c` |
+| Reproduzierbarkeit | `dist/` gelöscht und zweimal gebaut, Prüfsumme über alle Dateien | **identisch** (SHA-256 über alle Dateien beginnt mit `faf5f20e6c70bcf6`) |
 
 ## Was die Tests abdecken
 
@@ -22,12 +22,14 @@ Version 6.1.0 · Umgebung: Linux (Container), Node.js v22.23.5, Google Chrome fo
 - `backup`: Packen/Entpacken, Verschlüsselung (richtiges/falsches Passwort), Prüfung und Ablehnung beschädigter oder zu neuer Dateien, Altformat
 - `zip`: Rundlauf (Umlaute, leere Datei, Binärdaten, Kompression), Prüfsummenfehler, abgeschnittene Dateien, **Lesen eines mit Python (`zipfile`, Deflate) erzeugten ZIPs**
 - `invoice` (19): Rechnungstext lesen (alle Beispiele erfunden): deutsche Hotelrechnung mit Briefkopf, Absenderzeile mit Zeitraum und „bezahlt“, englische Plattform-Bestätigung, Spaltenüberschriften mit Daten darunter, Datumsformate, Zeitraum über den Jahreswechsel, Zahlen (deutsch/englisch), Gesamtbetrag gegen Einzelposten, Steuer und Anzahlung, Buchungs- gegen Rechnungsnummer, Name und Adresse (Briefkopf, Fuß, Gast wird nicht verwechselt), unlesbarer Text, Zeilenbildung aus PDF-Textteilen
+- `icons` (5): jedes Icon ist ein gültiges, dekoratives SVG; unbekannter Name fällt auf das Etikett-Icon zurück; alle Zuordnungen verweisen auf vorhandene Icons; jede Buchungs- und Plan-Art hat ein Icon
 - `worker`: Anfrageprüfung, Herkunftsprüfung (CORS), Fehlerfälle, Antwortumwandlung mit nachgebildeten Google-Antworten
 
-**Browser-Tests** (`tests/e2e/`): 50 Tests in 4 Dateien
+**Browser-Tests** (`tests/e2e/`): 60 Tests in 5 Dateien
 - `app.test.mjs` (21): Start und Service Worker, Reise anlegen mit Stationen, Ortssuche (nachgebildet) und Einplanen, Plan mit Überschneidung/Timeline, Buchung mit zwei Segmenten, Dokument am Segment, Aufgabe/Info/Notiz, Erinnerungen und ICS, Karte, Teilen (Vertrauliches nicht vorausgewählt, PDF), Backup erstellen, Wiederherstellen nach Löschen (inkl. Dokument-Bytes), „Hinzufügen“ ändert Vorhandenes nicht, verschlüsseltes Backup, beschädigte Dateien, Altformat, Offline-Betrieb, Ortssuche ohne Netz, Reise löschen ohne Reste, **Datenschutz** (nur dokumentierte Hosts; Markierungstexte aus Buchungen/Notizen/Infos erscheinen in keiner Anfrage), keine Konsolenfehler
 - `features.test.mjs` (18): Reise bearbeiten, Einträge ohne Uhrzeit, mehrtägige Unterkunft, Gruppierung nach Station, Ort manuell/Link/Quelle/Favoriten, Wiederverwenden von Orten, Kalender mit Deep Link und Check-out, EUR-Anzeige an/aus, Dark Mode, Packlisten-Vorlagen, Aufgaben und Favoriten-Infos, Löschen mit Aufräumen, Speicherfehler-Meldung, Offline bearbeiten, **manipulierte Import-Daten ohne `javascript:`-Links/Markup**, **hängende Netzabfrage mit Zeitlimit**, Reise löschen, keine Konsolenfehler
 - `invoice.test.mjs` (7): echte, mit Chromium aus HTML erzeugte PDFs (erfundene Daten). Einlesen **ohne Netz** (pdf.js kommt aus dem Cache), Prüfdialog vorbefüllt, Speichern von Ort/Buchung/Plan-Eintrag/Dokument, es werden nur Name und Adresse an einen Suchdienst gesendet (nie Preis, Nummer, Dateiname), dieselbe Rechnung noch einmal (Rückfrage, Ort wird wiederverwendet), englische Bestätigung (Plattform, THB, Uhrzeiten, „Zahlung vor Ort“), Scan ohne Text, defektes PDF, Datum außerhalb der Reise
+- `ui.test.mjs` (10): Oberfläche 6.2.0: Icons in Navigation und Reitern, Zähler an den Reitern (auch „Mehr“ = offene Aufgaben, leere Zähler unsichtbar), vier Kacheln in der Übersicht und ihre Ziele, Typ-Icons und Status-Schilder in der Buchungsliste, Reise-Menü (sechs Einträge, Archivieren/Reaktivieren, keine losen Aktionsknöpfe), Vorlagen-Menü der Packliste, Icon-Leiste und Schließen-Kreuz im Detailblatt, Icons im Auswahlblatt „Art der Buchung“, Zusammenfassungen unter „Mehr“; keine Konsolenfehler
 - `fresh-install.test.mjs` (4): leere Startseite, vollständige Wiederherstellung auf frischer Installation, Einzel-Reise-ZIP auf anderem „Gerät“, Abbrechen verändert nichts
 
 Der Test „manipulierte Import-Daten“ wurde durch ein Gegenexperiment geprüft: Mit entferntem Schutz schlägt er fehl, mit Schutz besteht er.

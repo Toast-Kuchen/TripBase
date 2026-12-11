@@ -1,9 +1,10 @@
 // Reise-Ansicht: Reiter (Übersicht, Plan, Orte & Ideen, Karte, Buchungen, Dokumente, Infos, Mehr …).
 import*as D from './db.js';
 import*as L from './lib.js';
-import{$,esc,httpUrl,fd,fdw,rows,S,cost,toast,form,pick,card,fab,route,saveFile,applyTheme}from './ui.js';
+import{$,esc,httpUrl,fd,fdw,rows,S,cost,toast,form,pick,card,fab,route,saveFile,applyTheme,ic,menu,sum,bdg}from './ui.js';
+import{typeIc,badgeIc,TYPE_IC}from './icons.js';
 import{planTab,addToPlan}from './plan.js';
-import{bookTab,BT,bookingForm,importInvoice}from './bookings.js';
+import{bookTab,BT,bookingForm,importInvoice,bdate}from './bookings.js';
 import{sheet,edit,taskForm,stationForm,infoForm,attachDoc,INFO_CATS}from './sheet.js';
 import{mapTab}from './map.js';
 import{searchPlace,photoUrl,backfill,coverPicker,coverCandidates,setCover}from './places.js';
@@ -11,9 +12,9 @@ import{weather,refreshRates}from './extras.js';
 import{shareDialog}from './share.js';
 import{remindersCard,wireAck}from './reminders.js';
 
-export const TB=[['ov','Übersicht'],['items','Plan'],['places','Orte & Ideen'],['map','Karte'],['bookings','Buchungen'],['docs','Dokumente'],['infos','Infos'],['more','Mehr']];
-export const MORE=[['stations','Stationen'],['tasks','Aufgaben'],['packing','Packliste'],['notes','Notizen'],['costs','Kosten']];
-const back=t=>`<a href="#/trip/${t.id}/more">‹ Mehr</a>`;
+export const TB=[['ov','Übersicht','dash'],['items','Plan','cal'],['places','Orte & Ideen','pin'],['map','Karte','map'],['bookings','Buchungen','ticket'],['docs','Dokumente','clip'],['infos','Infos','info'],['more','Mehr','dots']];
+export const MORE=[['stations','Stationen','route'],['tasks','Aufgaben','checks'],['packing','Packliste','case'],['notes','Notizen','note'],['costs','Kosten','coins']];
+const back=t=>`<a href="#/trip/${t.id}/more">${ic('left',16)} Mehr</a>`;
 const TABS={};
 
 // ---------------------------------------------------------------- Reise anlegen / bearbeiten
@@ -40,13 +41,29 @@ export async function trip(id,tab){
  S.trip=t;try{localStorage.setItem('lastTrip',id)}catch{}
  const app=$('#app'),cur=MORE.some(m=>m[0]===tab)?'more':tab;
  if(app.dataset.trip!==id){app.dataset.trip=id;app.dataset.tab='';
-  app.innerHTML=`<a href="#/">‹ Reisen</a><h1 id="tt"></h1><div class="mut" id="ts2"></div><div class="tabs" id="tabs">${TB.map(([k,l])=>`<a href="#/trip/${id}/${k}" data-t="${k}">${l}</a>`).join('')}</div><div id="tc"></div>`;$('#tc').onclick=tcClick}
+  app.innerHTML=`<div class="th2"><a href="#/">${ic('left',16)} Reisen</a><button class="ib" id="tmn" aria-label="Reise-Menü">${ic('dotsv')}</button></div><h1 id="tt"></h1><div class="mut" id="ts2"></div><div class="tabs" id="tabs">${TB.map(([k,l,i])=>`<a href="#/trip/${id}/${k}" data-t="${k}">${ic(i,18)}<span>${l}</span><i class="bd" data-b="${k}"></i></a>`).join('')}</div><div id="tc"></div>`;$('#tc').onclick=tcClick;$('#tmn').onclick=()=>tripMenu(S.trip)}
  $('#tt').textContent=t.name;$('#ts2').textContent=`${t.dest} · ${fd(t.start)} – ${fd(t.end)}`;
  const tabs=$('#tabs');tabs.querySelectorAll('a').forEach(a=>a.classList.toggle('on',a.dataset.t===cur));
  const on=tabs.querySelector('.on');if(on)tabs.scrollTo({left:on.offsetLeft-(tabs.clientWidth-on.offsetWidth)/2,behavior:'smooth'});
  const same=app.dataset.tab===tab;app.dataset.tab=tab;const y=scrollY;
  await(TABS[tab]||ovTab)($('#tc'),t);
- scrollTo(0,same?y:0)}
+ scrollTo(0,same?y:0);badges(t).catch(()=>{})}
+/** Zähler an den Reitern (Orte, Buchungen, Dokumente, Infos; „Mehr“ = offene Aufgaben). */
+async function badges(t){
+ const[pl,bk,dc,inf,tk]=await Promise.all(['places','bookings','docs','infos','tasks'].map(x=>rows(x,t.id)));
+ if($('#app').dataset.trip!==t.id)return;
+ const n={places:pl.length,bookings:bk.length,docs:dc.length,infos:inf.length,more:tk.filter(x=>!x.done).length};
+ for(const[k,v]of Object.entries(n)){const e=$(`#tabs [data-b=${k}]`);if(e){e.textContent=v||'';e.classList.toggle('wn',k==='more')}}}
+/** Reise-Menü (⋯ oben rechts): Titelbild, Teilen, Kalender, Bearbeiten, Archivieren, Löschen. */
+async function tripMenu(t){
+ const k=await menu(t.name,[{k:'cv',i:'img',l:'Titelbild ändern'},{k:'sh',i:'share',l:'Teilen / PDF',s:'Auswahl, was weitergegeben wird'},{k:'ics',i:'calplus',l:'Kalenderdatei (ICS)'},{k:'et',i:'pencil',l:'Reise bearbeiten'},{k:'ar',i:'arch',l:t.arch?'Reaktivieren':'Archivieren'},{k:'dt',i:'trash',l:'Reise löschen',d:1}]);
+ if(k==='cv'){await coverPicker(t);route()}
+ else if(k==='sh')shareDialog(t);
+ else if(k==='ics'){const[it,tk,pl]=await Promise.all(['items','tasks','places'].map(x=>rows(x,t.id)));
+  saveFile(new Blob([L.buildIcs({trips:[t],items:it.map(i=>({...i,place:pl.find(p=>p.id===i.placeId)?.title||i.place})),tasks:tk,name:t.name})],{type:'text/calendar'}),t.name.replace(/[^\p{L}\p{N} _-]/gu,'')+'.ics')}
+ else if(k==='et')editTrip(t);
+ else if(k==='ar'){t.arch=!t.arch;await D.put('trips',t);route()}
+ else if(k==='dt'){if(!confirm('Reise samt aller Inhalte löschen?'))return;await D.deleteTrip(t.id);location.hash='#/'}}
 
 async function tcClick(e){
  const c=e.target.closest('[data-c]');
@@ -64,7 +81,7 @@ async function add(){
  if(tab==='docs')return attachDoc(t);
  if(tab==='items')await addToPlan(t);
  else if(tab==='places'){const p=await searchPlace(t);if(p){route();return sheet('place',p.id)}}
- else if(tab==='bookings'){const i=await pick('Art der Buchung',BT);if(i!=null)await bookingForm(t,BT[i])}
+ else if(tab==='bookings'){const i=await pick('Art der Buchung',BT,BT.map(x=>TYPE_IC[x]));if(i!=null)await bookingForm(t,BT[i])}
  else if(tab==='tasks')await taskForm(t);
  else if(tab==='stations')await stationForm(t);
  else if(tab==='infos')await infoForm(t);
@@ -76,8 +93,10 @@ async function add(){
  route()}
 
 // ---------------------------------------------------------------- Übersicht
+/** Gesamtkosten als Kurztext (EUR-Umrechnung, wenn Kurse vorhanden; sonst je Währung). */
+const costTxt=bk=>{const tot=L.sumByCurrency(bk.filter(b=>b.price!=null&&b.status!=='storniert')),eur=S.eur?L.totalEur(tot,S.rates):null;return eur!=null?'ca. '+Math.round(eur).toLocaleString('de-DE')+' €':Object.entries(tot).map(([k,v])=>L.fmtNum(v)+' '+k).join(' + ')};
 async function ovTab(c,t){
- const[it,tk,bk,inf,st,pl]=await Promise.all(['items','tasks','bookings','infos','stations','places'].map(s=>rows(s,t.id)));
+ const[it,tk,bk,inf,st,pl,dc]=await Promise.all(['items','tasks','bookings','infos','stations','places','docs'].map(s=>rows(s,t.id)));
  const ov=L.overlaps(it),today=L.todayStr(),R=L.expand(it,L.taskRows(tk)),dd=L.daysUntil(t.start,today),running=t.start<=today&&today<=t.end;
  const status=dd>0?`Abreise in ${dd} ${dd===1?'Tag':'Tagen'}`:running?`Reise läuft: Tag ${L.daysUntil(today,t.start)+1} von ${L.daysUntil(t.end,t.start)+1}`:'Reise beendet';
  const nx=R.filter(r=>r.d&&r.d>=today&&r.k!=='c').slice(0,5);
@@ -86,30 +105,31 @@ async function ovTab(c,t){
  const cnt=s=>bk.filter(b=>b.status===s).length,unpaid=act.filter(b=>b.price!=null&&!b.paid).length;
  const favs=inf.filter(i=>i.fav),stl=L.sortStations(st);
  const rem=await remindersCard(t.id);
+ const paidN=act.filter(b=>b.paid).length,late=open.filter(x=>x.due&&x.due<today).length;
+ const tile=(h,i,l,v,s2,w)=>`<a class="tile${w?' wn':''}" href="#/trip/${t.id}/${h}"><span class="tlab">${ic(i,16)} ${l}</span><b>${v}</b><span class="mut">${s2}</span></a>`;
+ const tiles='<div class="tiles">'
+  +tile('bookings','ticket','Buchungen',act.length?`${cnt('bestätigt')} von ${act.length} bestätigt`:'noch keine',act.length?(unpaid?`${unpaid} unbezahlt`:'alles bezahlt'):'Rechnung einlesen möglich')
+  +tile('costs','coins','Kosten',esc(costTxt(bk))||'–',act.length?`bezahlt ${paidN} von ${act.length}`:'ohne Preise')
+  +tile('tasks','checks','Aufgaben',open.length?`${open.length} offen`:'alles erledigt',open.length?(late?`${late} überfällig`:open[0].due?'nächste: '+fd(open[0].due):'ohne Termin'):'nichts zu tun',late)
+  +tile('docs','clip','Dokumente',String(dc.length),dc.length?'offline verfügbar':'PDF und Bilder')+'</div>';
  const noCover=!t.img&&!t.imgTried&&navigator.onLine;
  c.innerHTML=(t.img?`<img class="ph" src="${esc(t.img)}" alt="">${httpUrl(t.imgSrc)?`<div class="mut"><a href="${esc(t.imgSrc)}" target="_blank" rel="noopener">Foto: Wikimedia Commons</a></div>`:''}`:'')
  +(noCover?'<div class="card" id="cvs"><b>Titelbild wählen</b><div id="cvg" class="mut">Suche Bilder …</div></div>':'')
  +`<div class="card"><b>${status}</b>${t.desc?`<div class="mut">${esc(t.desc)}</div>`:''}</div>`
- +rem
- +`<div class="card"><b>Nächste Termine</b>${nx.map(r=>`<div class="lnk" data-k="${r.i._task?'task':'item'}" data-id="${r.i.id}">${fd(r.d)} ${esc(L.rlabel(r))} – ${esc(r.i.title)}</div>`).join('')||'<div class="mut">Keine anstehenden Termine.</div>'}</div>`
+ +tiles+rem
+ +`<div class="card"><b>Als Nächstes</b>${nx.map(r=>`<div class="lnk nx" data-k="${r.i._task?'task':'item'}" data-id="${r.i.id}">${r.i._task?ic('checks',20):typeIc(r.i.type,20)}<span><b>${esc(r.i.title)}</b><span class="mut">${fd(r.d)} ${esc(L.rlabel(r))}</span></span></div>`).join('')||'<div class="mut">Keine anstehenden Termine.</div>'}</div>`
  +(pd?`<div class="card"><b>Tagesplan ${fdw(pd)}</b>${dr.map(r=>(gaps.has(r)?`<div class="mut gap">Frei: ${Math.floor(gaps.get(r)/60)} h ${gaps.get(r)%60} min</div>`:'')+`<div class="lnk" data-k="item" data-id="${r.i.id}">${esc(L.rlabel(r))} ${esc(r.i.title)}</div>`).join('')}<a href="#/trip/${t.id}/items">Zum Reiseplan ›</a></div>`:'')
  +(ov.size?`<div class="card warn">⚠ ${ov.size} Plan-Einträge überschneiden sich zeitlich.</div>`:'')
- +`<div class="card"><b>Buchungen</b> <a href="#/trip/${t.id}/bookings">alle ›</a><div class="mut">${bk.length} gesamt · bestätigt ${cnt('bestätigt')} · offen ${cnt('offen')}${cnt('storniert')?` · storniert ${cnt('storniert')}`:''}${unpaid?` · unbezahlt ${unpaid}`:''}</div>${bk.filter(b=>b.status==='offen').slice(0,3).map(b=>`<div class="lnk" data-k="booking" data-id="${b.id}">⏳ ${esc(b.title)}</div>`).join('')}</div>`
+ +(cnt('offen')?`<div class="card"><b>Noch offen</b> <a href="#/trip/${t.id}/bookings">alle Buchungen ›</a>${bk.filter(b=>b.status==='offen').slice(0,3).map(b=>`<div class="lnk nx" data-k="booking" data-id="${b.id}">${typeIc(b.type,20)}<span><b>${esc(b.title)}</b><span class="mut">${esc(b.type)} · ${fd(bdate(b))}</span></span></div>`).join('')}</div>`:'')
  +`<div class="card"><b>Offene Aufgaben (${open.length})</b> <a href="#/trip/${t.id}/tasks">alle ›</a>${open.slice(0,4).map(x=>`<label class="chk"><input type="checkbox" data-c="tasks:${x.id}"> ${esc(x.title)}${x.due?` <span class="mut">${fd(x.due)}</span>`:''}</label>`).join('')||'<div class="mut">Alles erledigt.</div>'}</div>`
  +`<div class="card"><b>Wichtige Informationen</b> <a href="#/trip/${t.id}/infos">alle ›</a>${favs.slice(0,4).map(i=>`<div class="lnk" data-k="info" data-id="${i.id}">★ ${esc(i.title)}</div>`).join('')||'<div class="mut">Noch keine Favoriten. In „Infos“ mit ★ markieren.</div>'}</div>`
- +`<div class="card"><b>Stationen</b> <a href="#/trip/${t.id}/stations">verwalten ›</a>${stl.map(s=>`<div class="lnk" data-k="station" data-id="${s.id}">📍 ${esc(s.name)} <span class="mut">${s.start?fd(s.start)+(s.end&&s.end!==s.start?' – '+fd(s.end):''):''}</span></div>`).join('')||'<div class="mut">Keine Stationen. Unter „Mehr“ anlegen.</div>'}</div>`
- +'<div id="wx" class="card"></div>'
- +`<div class="row w"><button id="cv">Titelbild</button><button id="sh">Teilen / PDF</button><button id="ics">Kalender (ICS)</button><button id="et">Bearbeiten</button><button id="ar">${t.arch?'Reaktivieren':'Archivieren'}</button><button class="dng" id="dt">Löschen</button></div>`;
+ +`<div class="card"><b>Stationen</b> <a href="#/trip/${t.id}/stations">verwalten ›</a>${stl.map(s=>`<div class="lnk" data-k="station" data-id="${s.id}">${ic('pin',16)} ${esc(s.name)} <span class="mut">${s.start?fd(s.start)+(s.end&&s.end!==s.start?' – '+fd(s.end):''):''}</span></div>`).join('')||'<div class="mut">Keine Stationen. Unter „Mehr“ anlegen.</div>'}</div>`
+ +'<div id="wx" class="card"></div>';
  wireAck(c);weather(t,it,false);
  // Der Nutzer wählt das Titelbild aus den Vorschlägen
  if(noCover)coverCandidates(t.dest).then(cs=>{const g=$('#cvg');if(!g)return;if(!cs.length){$('#cvs')?.remove();return}
   g.innerHTML=cs.slice(0,6).map((x,i)=>`<img src="${x.thumb}" data-i="${i}" class="ci" alt="Vorschlag ${i+1}">`).join('');
-  g.onclick=async e=>{const i=e.target.dataset.i;if(i==null)return;if(await setCover(t,cs[+i]))route()}}).catch(()=>$('#cvs')?.remove());
- $('#cv').onclick=async()=>{await coverPicker(t);route()};$('#sh').onclick=()=>shareDialog(t);
- $('#ics').onclick=()=>saveFile(new Blob([L.buildIcs({trips:[t],items:it.map(i=>({...i,place:pl.find(p=>p.id===i.placeId)?.title||i.place})),tasks:tk,name:t.name})],{type:'text/calendar'}),t.name.replace(/[^\p{L}\p{N} _-]/gu,'')+'.ics');
- $('#et').onclick=()=>editTrip(t);
- $('#ar').onclick=async()=>{t.arch=!t.arch;await D.put('trips',t);route()};
- $('#dt').onclick=async()=>{if(!confirm('Reise samt aller Inhalte löschen?'))return;await D.deleteTrip(t.id);location.hash='#/'}}
+  g.onclick=async e=>{const i=e.target.dataset.i;if(i==null)return;if(await setCover(t,cs[+i]))route()}}).catch(()=>$('#cvs')?.remove())}
 TABS.ov=ovTab;TABS.items=planTab;TABS.map=mapTab;TABS.bookings=bookTab;
 
 // ---------------------------------------------------------------- Orte & Ideen
@@ -119,52 +139,54 @@ TABS.places=async(c,t)=>{
  backfill(all,'places',p=>p.title+' '+(p.address||'')).then(ch=>{if(ch&&location.hash.includes('/places'))route()});
  const kinds=[...new Set(all.map(p=>p.kind||'Sonstiges'))].sort(),pl=all.filter(p=>pf==='all'||(pf==='fav'?p.fav:(p.kind||'Sonstiges')===pf));
  const chip=(k,l)=>`<button class="chip${pf===k?' on':''}" data-pf="${esc(k)}">${esc(l)}</button>`;
- c.innerHTML=`<h2>Orte & Ideen</h2><p class="mut">Ort einmal suchen, dann als Aktivität einplanen, als Unterkunft buchen und auf der Karte sehen.</p>`
+ c.innerHTML=`<h2>Orte & Ideen</h2>`+(all.length?sum(`${all.length} ${all.length===1?'Ort':'Orte'}`,all.some(p=>p.fav)?`${all.filter(p=>p.fav).length} Favoriten`:'',all.some(p=>p.lat==null)?`<span class="warn">${all.filter(p=>p.lat==null).length} ohne Position</span>`:''):'<p class="mut">Ort einmal suchen, dann als Aktivität einplanen, als Unterkunft buchen und auf der Karte sehen.</p>')
   +(all.length?`<div class="chips">${chip('all','Alle')}${chip('fav','★ Favoriten')}${kinds.map(k=>chip(k,k)).join('')}</div>`:'')
-  +(pl.map(p=>{const ph=photoUrl(p);return card('place',p.id,(p.fav?'★ ':'')+esc(p.title),(p.kind&&p.kind!=='Sonstiges'?esc(p.kind)+' · ':'')+(esc([p.cat,p.address].filter(Boolean).join(' · '))||'—')+(p.lat==null?' · <span class="warn">ohne Position</span>':''),ph?`<img class="th" src="${esc(ph)}" alt="">`:'')}).join('')||`<p class="mut">${all.length?'Keine Orte in diesem Filter.':'Noch keine Orte. Tippe auf +, um zu suchen.'}</p>`)+fab;
+  +(pl.map(p=>{const ph=photoUrl(p);return card('place',p.id,(p.fav?'★ ':'')+esc(p.title),(p.kind&&p.kind!=='Sonstiges'?esc(p.kind)+' · ':'')+(esc([p.cat,p.address].filter(Boolean).join(' · '))||'—')+(p.lat==null?' · <span class="warn">ohne Position</span>':''),ph?`<img class="th" src="${esc(ph)}" alt="">`:badgeIc(p.kind||'Sonstiges'))}).join('')||`<p class="mut">${all.length?'Keine Orte in diesem Filter.':'Noch keine Orte. Tippe auf +, um zu suchen.'}</p>`)+fab;
  c.querySelectorAll('[data-pf]').forEach(b=>b.onclick=e=>{e.stopPropagation();pf=b.dataset.pf;route()})};
 
 // ---------------------------------------------------------------- Dokumente
 TABS.docs=async(c,t)=>{
  const[dc,bk]=await Promise.all([rows('docs',t.id),rows('bookings',t.id)]);
  const where=d=>{const b=bk.find(x=>x.id===d.bookingId),s=b?.segs?.find(x=>x.id===d.segId);return b?esc(b.title)+(s?` › ${esc(s.from)} → ${esc(s.to)}`:''):'Reise'};
- c.innerHTML='<h2>Dokumente</h2>'+(dc.map(d=>card('doc',d.id,esc(d.name),`${where(d)} · ${Math.round((d.blob?.size||0)/1024)} KB`)).join('')||'<p class="mut">Noch keine Dokumente (PDF, Bilder). Sie bleiben offline verfügbar. Tippe auf +, um eines hinzuzufügen.</p>')+fab};
+ c.innerHTML='<h2>Dokumente</h2>'+(dc.length?sum(`${dc.length} ${dc.length===1?'Dokument':'Dokumente'}`,Math.max(1,Math.round(dc.reduce((a,d)=>a+(d.blob?.size||0),0)/1024))+' KB offline gespeichert'):'')+(dc.map(d=>card('doc',d.id,esc(d.name),`${where(d)} · ${Math.round((d.blob?.size||0)/1024)} KB`,`<span class="tic">${ic(/^image\//.test(d.type||d.blob?.type||'')?'img':'note')}</span>`)).join('')||'<p class="mut">Noch keine Dokumente (PDF, Bilder). Sie bleiben offline verfügbar. Tippe auf +, um eines hinzuzufügen.</p>')+fab};
 
 // ---------------------------------------------------------------- Infos (mit Suche)
 TABS.infos=async(c,t)=>{
  const order=[...INFO_CATS],l=(await rows('infos',t.id)).sort((a,b)=>(b.fav||0)-(a.fav||0)||order.indexOf(a.cat||'Sonstiges')-order.indexOf(b.cat||'Sonstiges')||a.title.localeCompare(b.title));
- c.innerHTML='<h2>Wichtige Informationen</h2>'+(l.length?'<input type="search" id="isq" placeholder="Suchen …" aria-label="Infos durchsuchen">':'')
-  +'<div id="il">'+(l.map(x=>`<div data-s="${esc((x.title+' '+(x.text||'')+' '+(x.cat||'')).toLowerCase())}">${card('info',x.id,(x.fav?'★ ':'')+esc(x.title),`${esc(x.cat||'Sonstiges')} · ${esc((x.text||'').slice(0,80))}`)}</div>`).join('')||'<p class="mut">Noch leer (Notrufnummern, Hotel, Versicherung, Visa …). Alles bleibt offline verfügbar.</p>')+'</div>'+fab;
+ c.innerHTML='<h2>Wichtige Informationen</h2>'+sum(l.length?`${l.length} ${l.length===1?'Eintrag':'Einträge'}`:'',l.some(x=>x.fav)?`${l.filter(x=>x.fav).length} Favoriten`:'')+(l.length?'<input type="search" id="isq" placeholder="Suchen …" aria-label="Infos durchsuchen">':'')
+  +'<div id="il">'+(l.map(x=>`<div data-s="${esc((x.title+' '+(x.text||'')+' '+(x.cat||'')).toLowerCase())}">${card('info',x.id,(x.fav?'★ ':'')+esc(x.title),`${esc(x.cat||'Sonstiges')} · ${esc((x.text||'').slice(0,80))}`,badgeIc(x.cat||'Sonstiges'))}</div>`).join('')||'<p class="mut">Noch leer (Notrufnummern, Hotel, Versicherung, Visa …). Alles bleibt offline verfügbar.</p>')+'</div>'+fab;
  const q=$('#isq');if(q)q.oninput=()=>{const v=q.value.trim().toLowerCase();c.querySelectorAll('#il>[data-s]').forEach(e=>e.style.display=!v||e.dataset.s.includes(v)?'':'none')}};
 
 // ---------------------------------------------------------------- Mehr
 TABS.more=async(c,t)=>{
- const[tk,nt,st]=await Promise.all(['tasks','notes','stations'].map(s=>rows(s,t.id))),n={tasks:` (${tk.filter(x=>!x.done).length} offen)`,notes:` (${nt.length})`,stations:` (${st.length})`};
- c.innerHTML='<h2>Mehr</h2>'+MORE.map(([k,l])=>`<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/trip/${t.id}/${k}">${l}${n[k]||''}</a>`).join('')};
+ const[tk,nt,st,pk,bk]=await Promise.all(['tasks','notes','stations','packing','bookings'].map(x=>rows(x,t.id))),op=tk.filter(x=>!x.done).length;
+ const n={stations:st.length?`${st.length} ${st.length===1?'Station':'Stationen'}`:'noch keine',tasks:tk.length?`${op} offen · ${tk.length-op} erledigt`:'keine',packing:pk.length?`${pk.filter(x=>x.done).length} von ${pk.length} gepackt`:'leer',notes:nt.length?`${nt.length} ${nt.length===1?'Notiz':'Notizen'}`:'keine',costs:esc(costTxt(bk))||'noch keine Preise'};
+ c.innerHTML='<h2>Mehr</h2>'+MORE.map(([k,l,i])=>`<a class="card row mr" href="#/trip/${t.id}/${k}"><span class="tic">${ic(i,20)}</span><div class="cb"><b>${l}</b><div class="mut">${n[k]}</div></div>${ic('right',18)}</a>`).join('')};
 
 TABS.stations=async(c,t)=>{
  const st=L.sortStations(await rows('stations',t.id));backfill(st,'stations',s=>`${s.address||s.name} ${t.dest}`).then(ch=>{if(ch&&location.hash.includes('/stations'))route()});
- c.innerHTML=back(t)+'<h2>Stationen</h2><p class="mut">Stationen gruppieren die Reise (z. B. Bangkok, Chiang Mai, Phuket). Die Hauptansicht bleibt chronologisch.</p>'
-  +(st.map(s=>card('station',s.id,'📍 '+esc(s.name),(s.start?fd(s.start)+(s.end&&s.end!==s.start?' – '+fd(s.end):''):'ohne Zeitraum')+(s.lat==null?' · <span class="warn">ohne Position</span>':''),s.img?`<img class="th" src="${s.img}" alt="">`:'')).join('')||'<p class="mut">Noch keine Stationen. Tippe auf +.</p>')+fab};
+ c.innerHTML=back(t)+'<h2>Stationen</h2>'+sum(st.length?`${st.length} ${st.length===1?'Station':'Stationen'}`:'')+'<p class="mut">Stationen gruppieren die Reise (z. B. Bangkok, Chiang Mai, Phuket). Die Hauptansicht bleibt chronologisch.</p>'
+  +(st.map(s=>card('station',s.id,ic('pin',16)+' '+esc(s.name),(s.start?fd(s.start)+(s.end&&s.end!==s.start?' – '+fd(s.end):''):'ohne Zeitraum')+(s.lat==null?' · <span class="warn">ohne Position</span>':''),s.img?`<img class="th" src="${s.img}" alt="">`:'')).join('')||'<p class="mut">Noch keine Stationen. Tippe auf +.</p>')+fab};
 
 TABS.tasks=async(c,t)=>{
  const[tk,st]=await Promise.all([rows('tasks',t.id),rows('stations',t.id)]),sn=id=>st.find(s=>s.id===id)?.name;
  tk.sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9'));
- c.innerHTML=back(t)+'<h2>Aufgaben</h2>'+(tk.map(x=>card('task',x.id,`<span class="${x.done?'done':''}">${esc(x.title)}</span>`,[x.due?'fällig '+fd(x.due):'',sn(x.stationId)?'📍 '+esc(sn(x.stationId)):'',x.remind?'🔔':''].filter(Boolean).join(' · '),`<input type="checkbox" data-c="tasks:${x.id}"${x.done?' checked':''} aria-label="erledigt">`)).join('')||'<p class="mut">Keine Aufgaben.</p>')+fab};
+ c.innerHTML=back(t)+'<h2>Aufgaben</h2>'+sum(tk.length?`${tk.filter(x=>!x.done).length} offen`:'',tk.some(x=>x.done)?`${tk.filter(x=>x.done).length} erledigt`:'',tk.some(x=>!x.done&&x.due&&x.due<L.todayStr())?`<span class="warn">${tk.filter(x=>!x.done&&x.due&&x.due<L.todayStr()).length} überfällig</span>`:'')+(tk.map(x=>card('task',x.id,`<span class="${x.done?'done':''}">${esc(x.title)}</span>`,[x.due?'fällig '+fd(x.due):'',sn(x.stationId)?ic('pin',14)+' '+esc(sn(x.stationId)):'',x.remind?ic('bell',14):''].filter(Boolean).join(' · '),`<input type="checkbox" data-c="tasks:${x.id}"${x.done?' checked':''} aria-label="erledigt">`)).join('')||'<p class="mut">Keine Aufgaben.</p>')+fab};
 
 TABS.packing=async(c,t)=>{
  const pk=(await rows('packing',t.id)).sort((a,b)=>((a.cat||'')+a.title).localeCompare((b.cat||'')+b.title));let last;
- c.innerHTML=back(t)+'<div class="row w"><button id="ts">Als Vorlage speichern</button><button id="tl">Vorlage übernehmen</button><button id="tm">Vorlagen löschen</button></div><h2>Packliste</h2>'
+ c.innerHTML=back(t)+`<div class="row"><h2>Packliste</h2><button class="sm" id="pm">${ic('dots',18)} Vorlagen</button></div>`+sum(pk.length?`${pk.filter(x=>x.done).length} von ${pk.length} gepackt`:'')
   +(pk.map(x=>{const h=x.cat!==last?`<h3>${esc(x.cat||'Sonstiges')}</h3>`:'';last=x.cat;return h+card('pack',x.id,`<span class="${x.done?'done':''}">${esc(x.title)}</span>`,'',`<input type="checkbox" data-c="packing:${x.id}"${x.done?' checked':''} aria-label="eingepackt">`)}).join('')||'<p class="mut">Noch leer.</p>')+fab;
  const tp=async()=>(await D.get('settings','tpl'))?.v||{};
- $('#ts').onclick=async()=>{const n=prompt('Name der Vorlage');if(!n)return;const V=await tp();if(V[n]&&!confirm(`Vorlage „${n}“ überschreiben?`))return;V[n]=pk.map(({title,cat})=>({title,cat:cat||''}));await D.put('settings',{id:'tpl',v:V});toast('Vorlage gespeichert.')};
+ const sv=async()=>{const n=prompt('Name der Vorlage');if(!n)return;const V=await tp();if(V[n]&&!confirm(`Vorlage „${n}“ überschreiben?`))return;V[n]=pk.map(({title,cat})=>({title,cat:cat||''}));await D.put('settings',{id:'tpl',v:V});toast('Vorlage gespeichert.')};
  // Anwenden erzeugt unabhängige Kopien; die Vorlage bleibt unverändert
- $('#tl').onclick=async()=>{const V=await tp(),ns=Object.keys(V);if(!ns.length)return toast('Keine Vorlagen vorhanden.');const i=await pick('Vorlage übernehmen',ns);if(i==null)return;for(const x of V[ns[i]])await D.put('packing',{tripId:t.id,title:x.title,cat:x.cat,done:false});route()};
- $('#tm').onclick=async()=>{const V=await tp(),ns=Object.keys(V);if(!ns.length)return toast('Keine Vorlagen vorhanden.');const i=await pick('Welche Vorlage löschen?',ns);if(i==null||!confirm(`Vorlage „${ns[i]}“ löschen? Packlisten von Reisen bleiben unverändert.`))return;delete V[ns[i]];await D.put('settings',{id:'tpl',v:V});toast('Vorlage gelöscht.')}};
+ const ld=async()=>{const V=await tp(),ns=Object.keys(V);if(!ns.length)return toast('Keine Vorlagen vorhanden.');const i=await pick('Vorlage übernehmen',ns);if(i==null)return;for(const x of V[ns[i]])await D.put('packing',{tripId:t.id,title:x.title,cat:x.cat,done:false});route()};
+ const rm=async()=>{const V=await tp(),ns=Object.keys(V);if(!ns.length)return toast('Keine Vorlagen vorhanden.');const i=await pick('Welche Vorlage löschen?',ns);if(i==null||!confirm(`Vorlage „${ns[i]}“ löschen? Packlisten von Reisen bleiben unverändert.`))return;delete V[ns[i]];await D.put('settings',{id:'tpl',v:V});toast('Vorlage gelöscht.')};
+ $('#pm').onclick=async()=>{const k=await menu('Vorlagen',[{k:'ts',i:'down',l:'Als Vorlage speichern',s:'Aktuelle Packliste sichern'},{k:'tl',i:'list',l:'Vorlage übernehmen',s:'Fügt die Stücke deiner Liste hinzu'},{k:'tm',i:'trash',l:'Vorlagen löschen',d:1}]);if(k==='ts')await sv();else if(k==='tl')await ld();else if(k==='tm')await rm()}};
 
 TABS.notes=async(c,t)=>{
  const[nt,it,bk,pl,st]=await Promise.all(['notes','items','bookings','places','stations'].map(s=>rows(s,t.id))),M={item:it,booking:bk,place:pl,station:st},K={item:'Plan',booking:'Buchung',place:'Ort',station:'Station'};
- c.innerHTML=back(t)+'<h2>Notizen</h2>'+(nt.sort((a,b)=>b.created-a.created).map(n=>{const r=n.refType&&M[n.refType]?.find(x=>x.id===n.refId);
+ c.innerHTML=back(t)+'<h2>Notizen</h2>'+sum(nt.length?`${nt.length} ${nt.length===1?'Notiz':'Notizen'}`:'')+(nt.sort((a,b)=>b.created-a.created).map(n=>{const r=n.refType&&M[n.refType]?.find(x=>x.id===n.refId);
   return`<div class="card" data-k="note" data-id="${n.id}"><div style="white-space:pre-wrap">${esc(n.text)}</div><div class="row mut"><span>${r?`<a href="#" data-open="${n.refType}:${n.refId}">${K[n.refType]}: ${esc(r.title||r.name)}</a>`:'Allgemein'}</span><button data-nd="${n.id}" aria-label="Notiz löschen">✕</button></div></div>`}).join('')||'<p class="mut">Noch keine Notizen. Notizen zu Aktivitäten, Buchungen und Orten erscheinen hier automatisch.</p>')+fab;
  c.querySelectorAll('[data-open]').forEach(a=>a.onclick=e=>{e.preventDefault();e.stopPropagation();const[k,i]=a.dataset.open.split(':');sheet(k,i)})};
 

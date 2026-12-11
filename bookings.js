@@ -1,7 +1,8 @@
 // Buchungen mit Segmenten. Jede Buchung erzeugt ihre Plan-Einträge automatisch (auto:1).
 import*as D from './db.js';
 import*as L from './lib.js';
-import{esc,fd,rows,S,cost,form,card,fab,placeOpts,route,toast,httpUrl}from './ui.js';
+import{esc,fd,rows,S,cost,form,card,fab,placeOpts,route,toast,httpUrl,ic,bdg,sum}from './ui.js';
+import{badgeIc}from './icons.js';
 import{refreshRates}from './extras.js';
 import{backfill}from './places.js';
 import{layoutText,parseInvoice}from './invoice.js';
@@ -87,7 +88,10 @@ export function importInvoice(t,after=route){
  f.click()}
 
 export async function bookTab(c,t){
- const bk=(await rows('bookings',t.id)).sort((a,b)=>bdate(a).localeCompare(bdate(b)));
- c.innerHTML='<h2>Buchungen</h2><button data-inv style="width:100%;margin-bottom:8px">📄 Rechnung einlesen (PDF)</button>'+(bk.map(b=>card('booking',b.id,esc(b.title),`${esc(b.type)} · ${esc(b.status)} · ${fd(bdate(b))}${b.endDate&&b.endDate!==b.date?' → '+fd(b.endDate):''} ${cost(b)}${b.paid?' ✓':''}`)).join('')||'<p class="mut">Noch keine Buchungen. Tippe auf +.</p>')+fab
+ const bk=(await rows('bookings',t.id)).sort((a,b)=>bdate(a).localeCompare(bdate(b))),act=bk.filter(b=>b.status!=='storniert'),tot=L.sumByCurrency(act.filter(b=>b.price!=null)),eur=S.eur?L.totalEur(tot,S.rates):null;
+ const ST={bestätigt:'ok',offen:'wn',storniert:'no'},sub=b=>`${esc(b.type)} · ${fd(bdate(b))}${b.endDate&&b.endDate!==b.date?' → '+fd(b.endDate):''}${b.price!=null?' · '+cost(b):''}`;
+ c.innerHTML=`<div class="row"><div><h2 style="margin:.2em 0 0">Buchungen</h2></div><button class="sm" data-inv>${ic('receipt',18)} Rechnung einlesen</button></div>`
+  +sum(bk.length?`${bk.length} ${bk.length===1?'Buchung':'Buchungen'}`:'',act.length&&act.some(b=>b.paid)?`${act.filter(b=>b.paid).length} bezahlt`:'',eur!=null?'ca. '+Math.round(eur).toLocaleString('de-DE')+' €':'')
+  +(bk.map(b=>card('booking',b.id,esc(b.title),sub(b),badgeIc(b.type),`<span class="bds">${bdg(b.status,ST[b.status]||'')}${b.paid&&b.status!=='storniert'?bdg('bezahlt','ok'):''}</span>`)).join('')||'<p class="mut">Noch keine Buchungen. Tippe auf +.</p>')+fab
  // Fehlende Wechselkurse online nachholen (Originalbeträge bleiben unberührt); danach neu zeichnen
  refreshRates(bk.map(x=>(x.cur||'EUR').toUpperCase())).then(r=>{if(r.ch&&location.hash.includes('/bookings'))route()}).catch(()=>{})}

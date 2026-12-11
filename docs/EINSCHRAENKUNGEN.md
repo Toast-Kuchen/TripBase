@@ -1,6 +1,6 @@
 # Bekannte Einschränkungen und offene Punkte
 
-Stand: Version 6.1.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht Überprüftes, (B) Plattformgrenzen, (C) technische Grenzen der App und (D) bewusst nicht Umgesetztes.
+Stand: Version 6.2.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht Überprüftes, (B) Plattformgrenzen, (C) technische Grenzen der App und (D) bewusst nicht Umgesetztes.
 
 ## A. Nicht überprüft
 
@@ -11,7 +11,8 @@ Stand: Version 6.1.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht
 4. **Keine Last-/Leistungsprüfung** mit sehr vielen Reisen, Einträgen oder großen Dokumenten. Alle Listen werden vollständig gerendert (keine Virtualisierung).
 5. **Barrierefreiheit** (VoiceOver, Kontraste, Fokusführung) wurde nicht systematisch geprüft. Grundlagen sind vorhanden (echte Buttons/Labels, `<dialog>`, Hell/Dunkel), mehr nicht.
 6. **Rechnungen einlesen (6.1.0): nur mit erfundenen Rechnungen getestet.** Die PDFs der Tests stammen aus eigenen HTML-Vorlagen (mit Chromium als PDF gedruckt), nicht aus echten Hotelprogrammen oder Buchungsportalen. Echte Layouts können abweichen, die Erkennung ist eine Heuristik. Außerdem ist pdf.js (Legacy-Build, Worker als Modul) **nicht auf iPhone/Safari geprüft**; fällt das Einlesen dort aus, meldet die App das und lässt die Felder von Hand ausfüllen.
-7. **Nur Deutsch.** Texte sind fest im Code; es gibt keine Sprachumschaltung. Das entspricht dem Auftrag („deutsche Oberfläche als erste Sprache“).
+7. **Neue Oberfläche (6.2.0): Optik nur in Chromium (hell und dunkel) von Hand angesehen.** Die Tests prüfen Struktur (Icons, Zähler, Kacheln, Menüs), nicht das Aussehen. Die Status-Schilder nutzen `color-mix()` (Safari ab 16.2; bei älteren Versionen bleibt ein neutrales graues Schild). Die Zähler an den Reitern kosten je Zeichnen fünf zusätzliche lokale Lesezugriffe; bei sehr großen Datenmengen nicht gemessen.
+8. **Nur Deutsch.** Texte sind fest im Code; es gibt keine Sprachumschaltung. Das entspricht dem Auftrag („deutsche Oberfläche als erste Sprache“).
 
 ## B. Plattformgrenzen (iOS/Browser), die keine App beheben kann
 

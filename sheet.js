@@ -1,11 +1,14 @@
 // Detailblätter (Ort, Plan-Eintrag, Buchung, Aufgabe, Station, Dokument, Info), Bearbeiten und Löschen.
 import*as D from './db.js';
 import*as L from './lib.js';
-import{$,esc,httpUrl,fd,rows,S,cost,toast,form,card,closeThen,route,optList}from './ui.js';
+import{$,esc,httpUrl,fd,rows,S,cost,toast,form,card,closeThen,route,optList,ic}from './ui.js';
+import{typeIc}from './icons.js';
 import{geocode,photoUrl,ownPhotoInput}from './places.js';
 import{itemForm}from './plan.js';
 import{bookingForm}from './bookings.js';
 
+/** Aktionsknopf der Icon-Leiste im Detailblatt. */
+const ab=(a,i,l,c='')=>`<button${c?` class="${c}"`:''} data-a="${a}">${ic(i,20)}<span>${l}</span></button>`;
 export const STO={place:'places',item:'items',booking:'bookings',task:'tasks',pack:'packing',info:'infos',doc:'docs',station:'stations',note:'notes'};
 export const INFO_CATS=['Unterkunft','Notfall','Versicherung','Visum / Einreise','Tickets','Kontakt','Sonstiges'];
 const remLabel=v=>L.REMIND_OPTS.find(o=>o[0]===String(v??''))?.[1]||'';
@@ -81,7 +84,7 @@ export async function sheet(kind,id){
  const d=$('#dlg'),r=await D.get(STO[kind],id);if(!r)return;
  const[nt,pls,bks,its,dcs,sts]=await Promise.all(['notes','places','bookings','items','docs','stations'].map(s=>rows(s,r.tripId))),pn=x=>pls.find(p=>p.id===x),sn=x=>sts.find(s=>s.id===x);
  const notes=nt.filter(n=>n.refType===kind&&n.refId===id).sort((a,b)=>b.created-a.created),link=(k,i,l)=>`<a href="#" data-a="go:${k}:${i}">${esc(l)}</a>`;
- let b='',btn='<button data-a="edit">Bearbeiten</button><button class="dng" data-a="del">Löschen</button>';
+ let b='',btn=ab('edit','pencil','Bearbeiten')+ab('del','trash','Löschen','dng');
  if(docUrl){URL.revokeObjectURL(docUrl);docUrl=null}
  if(kind==='place'){
   const photo=photoUrl(r),Lns=[r.kind&&r.kind!=='Sonstiges'?esc(r.kind)+(r.fav?' · ★ Favorit':''):(r.fav?'★ Favorit':''),esc(r.cat||''),esc(r.address||''),r.hours&&'Öffnungszeiten: '+esc(r.hours),r.rating&&'Bewertung: ★ '+esc(r.rating)].filter(Boolean);
@@ -93,11 +96,11 @@ export async function sheet(kind,id){
   b=(photo?`<img class="ph" src="${esc(photo)}" alt="">${r.photoRef&&!r.img?'<div class="mut">Foto: Google Maps (nur online)</div>':httpUrl(r.imgSrc)?`<div class="mut"><a href="${esc(r.imgSrc)}" target="_blank" rel="noopener">Foto: Wikipedia/Wikimedia Commons</a></div>`:''}`:'')
    +Lns.map(x=>`<div>${x}</div>`).join('')+`<div class="mut">${r.src==='google'?'Daten: Google Places':r.src==='osm'?'Daten: © OpenStreetMap-Mitwirkende':'manuell angelegt'}${r.updated?', Stand '+new Date(r.updated).toLocaleDateString('de-DE'):''}</div>`
    +`<div class="mut">Verwendet in ${its.filter(i=>i.placeId===id).length} Plan-Einträgen, ${bks.filter(x=>x.placeId===id).length} Buchungen</div>`;
-  btn=`<button class="pri" data-a="plan">In Plan übernehmen</button><button data-a="fav">${r.fav?'★ Favorit entfernen':'☆ Als Favorit'}</button><button data-a="hotel">Als Unterkunft buchen</button><button data-a="photo">Eigenes Foto</button>`+btn}
+  btn=ab('plan','plus','In Plan übernehmen','pri')+ab('fav','star',r.fav?'Kein Favorit':'Favorit')+ab('hotel','bed','Unterkunft')+ab('photo','img','Foto')+btn}
  if(kind==='item'){
   const p=pn(r.placeId),st=L.itemStation(r,r.date,sts),bk=bks.find(x=>x.id===r.bookingId);
   b=`<div>${esc(tlabel(r))} · ${esc(r.type||'')}</div>`+(st?`<div>Station: ${link('station',st.id,st.name)}</div>`:'')+(p?`<div>Ort: ${link('place',p.id,p.title)}</div>`:r.place?`<div>${esc(r.place)}</div>`:'')+(bk?`<div>${link('booking',bk.id,'Buchung: '+bk.title)}</div>`:'')+(r.remind?`<div>🔔 ${esc(remLabel(r.remind))}</div>`:'');
-  if(r.auto&&r.bookingId)btn='<button data-a="tobook">Buchung bearbeiten</button>'}
+  if(r.auto&&r.bookingId)btn=ab('tobook','ticket','Buchung bearbeiten')}
  if(kind==='booking'){
   const p=pn(r.placeId),dOf=x=>dcs.filter(y=>y.bookingId===id&&(x==null?!y.segId||!(r.segs||[]).some(s=>s.id===y.segId):y.segId===x));
   const docLine=x=>`<div class="seg-doc"><a href="#" data-a="od:${x.id}">📎 ${esc(x.name)}</a></div>`;
@@ -105,13 +108,13 @@ export async function sheet(kind,id){
    +(Array.isArray(r.segs)?r.segs.map(s=>`<div class="mut">${esc(s.from)} → ${esc(s.to)} · ${fd(s.date)} ${s.time||''}${s.endDate?' – '+fd(s.endDate)+' '+(s.end||''):''}${s.nr?' · '+esc(s.nr):''}</div>`+dOf(s.id).map(docLine).join('')).join(''):'')
    +dOf(null).map(docLine).join('')
    +its.filter(i=>i.bookingId===id&&!i.auto).map(i=>`<div>🔗 ${link('item',i.id,i.title)} <span class="mut">${fd(i.date)}</span></div>`).join('');
-  btn='<button data-a="attach">📎 Dokument anhängen</button>'+btn}
+  btn=ab('attach','clip','Dokument')+btn}
  if(kind==='task'){const bk=bks.find(x=>x.id===r.bookingId),st=sn(r.stationId);
   b=`<div>${r.due?'Fällig: '+fd(r.due):'Ohne Datum'} · ${r.done?'erledigt':'offen'}</div>`+(r.desc?`<div style="white-space:pre-wrap">${esc(r.desc)}</div>`:'')+(st?`<div>Station: ${link('station',st.id,st.name)}</div>`:'')+(bk?`<div>Buchung: ${link('booking',bk.id,bk.title)}</div>`:'')+(r.remind?`<div>🔔 ${esc(remLabel(r.remind))}</div>`:'');
-  btn=`<button class="pri" data-a="toggle">${r.done?'Wieder öffnen':'Erledigt'}</button>`+btn}
+  btn=ab('toggle',r.done?'undo':'check',r.done?'Wieder öffnen':'Erledigt','pri')+btn}
  if(kind==='station'){const pl=pn(r.placeId),n=its.filter(i=>L.itemStation(i,i.date,[r])?.id===id).length;
   b=(r.img?`<img class="ph" src="${r.img}" alt="">`:'')+`<div>${r.start?fd(r.start)+(r.end&&r.end!==r.start?' – '+fd(r.end):''):'ohne Zeitraum'}</div>`+(r.address?`<div>${esc(r.address)}</div>`:'')+(pl?`<div>Ort: ${link('place',pl.id,pl.title)}</div>`:'')+(r.desc?`<div style="white-space:pre-wrap">${esc(r.desc)}</div>`:'')+`<div class="mut">${n} Plan-Einträge in dieser Station${r.lat==null?' · ohne Position':''}</div>`;
-  btn='<button data-a="photo">Bild wählen</button>'+btn}
+  btn=ab('photo','img','Bild')+btn}
  if(kind==='info'){const dc=dcs.find(x=>x.id===r.docId);b=`<div class="mut">${esc(r.cat||'Sonstiges')}${r.fav?' · ★ Favorit':''}</div><div style="white-space:pre-wrap">${esc(r.text)}</div>`+(dc?`<div>${link('doc',dc.id,'📎 '+dc.name)}</div>`:'')}
  if(kind==='pack')b=`<div>${esc(r.cat||'Sonstiges')}</div>`;
  if(kind==='doc'){
@@ -119,9 +122,10 @@ export async function sheet(kind,id){
   b=(bk?`<div>Buchung: ${link('booking',bk.id,bk.title)}</div>`:'')+(sg?`<div class="mut">Segment: ${esc(sg.from)} → ${esc(sg.to)}</div>`:'');
   if(r.blob){docUrl=URL.createObjectURL(r.blob);
    b+=(/^image\//.test(r.type||r.blob.type)?`<img class="ph" src="${docUrl}" alt="">`:'')+`<div class="row w" style="margin-top:8px"><a class="btn pri" href="${docUrl}" target="_blank" rel="noopener">Öffnen</a><a class="btn" href="${docUrl}" download="${esc(r.name)}">Speichern</a></div><div class="mut">${Math.round((r.blob.size||0)/1024)} KB · offline verfügbar</div>`}
-  btn='<button data-a="edit">Umbenennen / zuordnen</button><button class="dng" data-a="del">Löschen</button>'}
+  btn=ab('edit','pencil','Umbenennen')+ab('del','trash','Löschen','dng')}
  const nb=['place','item','booking','station'].includes(kind)?`<h2>Notizen</h2>${notes.map(n=>`<div class="card"><div style="white-space:pre-wrap">${esc(n.text)}</div><div class="row mut"><span>${new Date(n.created).toLocaleDateString('de-DE')}</span><button data-a="nd:${n.id}" aria-label="Notiz löschen">✕</button></div></div>`).join('')}<textarea id="nt" rows="2" placeholder="Notiz hierzu …"></textarea><button class="pri" data-a="na" style="margin-top:6px">Notiz speichern</button>`:'';
- d.innerHTML=`<h2>${esc(r.title||r.name)}</h2>${b}${nb}<div class="row w" style="margin-top:12px">${btn}<button data-a="x">Schließen</button></div>`;d.returnValue='';
+ const hi=kind==='booking'||kind==='item'?typeIc(r.type,22):kind==='place'?typeIc(r.kind||'Sonstiges',22):'';
+ d.innerHTML=`<div class="dh"><h2>${hi}<span>${esc(r.title||r.name)}</span></h2><button class="ib" data-a="x" aria-label="Schließen">${ic('x',22)}</button></div>${b}${nb}<div class="acts">${btn}</div>`;d.returnValue='';
  d.onclose=()=>{d.onclose=null;if(docUrl){URL.revokeObjectURL(docUrl);docUrl=null}route()};if(!d.open)d.showModal();
  d.onclick=async e=>{
   const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;

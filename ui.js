@@ -2,6 +2,8 @@
 import*as D from './db.js';
 import*as L from './lib.js';
 import{searchPlace}from './places.js';
+import{ic}from './icons.js';
+export{ic}from './icons.js';
 
 export const $=s=>document.querySelector(s);
 export const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -37,8 +39,13 @@ export async function saveFile(blob,name){
 export const applyTheme=t=>{if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;try{localStorage.setItem('theme',t)}catch{}};
 export const shrink=async(file,w)=>{const b=await createImageBitmap(file),k=Math.min(1,w/b.width),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)};
 export const closeThen=(d,fn)=>{d.onclose=()=>{d.onclose=null;fn()};d.close()};
-export const fab='<button class="pri fab" data-fab aria-label="Hinzufügen">+</button>';
-export const card=(k,id,title,sub,pre='')=>`<div class="card row" data-k="${k}" data-id="${id}">${pre}<div><b>${title}</b><div class="mut">${sub}</div></div></div>`;
+export const fab=`<button class="pri fab" data-fab aria-label="Hinzufügen">${ic('plus',26)}</button>`;
+/** Listenkarte: pre = Bild/Typ-Symbol links, post = Status-Badge rechts. */
+export const card=(k,id,title,sub,pre='',post='')=>`<div class="card row" data-k="${k}" data-id="${id}">${pre}<div class="cb"><b>${title}</b><div class="mut">${sub}</div></div>${post}</div>`;
+/** Kleines Status-Schild (k: ok | wn | no). */
+export const bdg=(t,k='')=>`<span class="bd2 ${k}">${esc(t)}</span>`;
+/** Zusammenfassungszeile unter einer Überschrift: nur gefüllte Teile, mit · getrennt (HTML bereits maskiert). */
+export const sum=(...a)=>{const l=a.filter(Boolean);return l.length?`<p class="sum">${l.join(' · ')}</p>`:''};
 export const placeOpts=pl=>[['','— kein Ort —'],...pl.map(p=>[p.id,p.title]),['__s','＋ Ort suchen / anlegen …']];
 export const optList=(list,none)=>[['',none],...list.map(x=>[x.id,x.name||x.title])];
 
@@ -98,7 +105,13 @@ export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
 })}
 
 /** Auswahlliste im Dialog; liefert den Index oder null. */
-export const pick=(title,opts)=>new Promise(res=>{const d=$('#dlg2');let r=null;
- d.innerHTML=`<h2>${esc(title)}</h2>`+opts.map((o,i)=>`<button data-i="${i}" class="opt">${esc(o)}</button>`).join('')+'<button class="opt">Abbrechen</button>';
+export const pick=(title,opts,icons)=>new Promise(res=>{const d=$('#dlg2');let r=null;
+ d.innerHTML=`<h2>${esc(title)}</h2>`+opts.map((o,i)=>`<button data-i="${i}" class="opt">${icons?.[i]?ic(icons[i],18)+' ':''}${esc(o)}</button>`).join('')+'<button class="opt">Abbrechen</button>';
  d.onclick=e=>{const b=e.target.closest('button');if(!b)return;r=b.dataset.i!=null?+b.dataset.i:null;d.close()};
+ d.onclose=()=>{d.onclose=null;d.onclick=null;res(r)};d.showModal()});
+
+/** Menü als Blatt (#dlg2): Einträge {k,i:Icon,l:Text,d:gefährlich,s:Untertitel}; liefert den Schlüssel k oder null. */
+export const menu=(title,items)=>new Promise(res=>{const d=$('#dlg2');let r=null;
+ d.innerHTML=`<h2>${esc(title)}</h2>`+items.filter(Boolean).map(m=>`<button class="opt mi${m.d?' dng':''}" data-m="${m.k}">${ic(m.i,20)}<span><b>${esc(m.l)}</b>${m.s?`<span class="mut">${esc(m.s)}</span>`:''}</span></button>`).join('')+'<button class="opt">Abbrechen</button>';
+ d.onclick=e=>{const b=e.target.closest('button');if(!b)return;r=b.dataset.m??null;d.close()};
  d.onclose=()=>{d.onclose=null;d.onclick=null;res(r)};d.showModal()});

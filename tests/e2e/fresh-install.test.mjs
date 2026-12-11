@@ -5,7 +5,7 @@ import assert from'node:assert/strict';
 import{readFileSync,mkdtempSync}from'node:fs';
 import{tmpdir}from'node:os';
 import{join}from'node:path';
-import{launch,mockExternal,fill,submit,goto,dbAll,settle,PDF}from'./support.mjs';
+import{launch,mockExternal,fill,submit,goto,dbAll,settle,PDF,tripAct}from'./support.mjs';
 import{unzip}from'../../zip.js';
 
 let env,A,base,tmp,backup,tripZip;
@@ -23,11 +23,11 @@ describe('Wiederherstellung auf frischer Installation',()=>{
   const[fc]=await Promise.all([A.waitForEvent('filechooser'),A.click('#dlg[open] [data-a=attach]')]);await fc.setFiles({name:'Bordkarte.pdf',mimeType:'application/pdf',buffer:PDF});
   await A.waitForSelector('#dlg[open] [name=name]');await submit(A);await A.waitForSelector('#dlg[open] .seg-doc');await A.keyboard.press('Escape');
   // eigenes Titelbild setzen (lokal gespeichert, soll im Backup landen)
-  await goto(A,base,`/trip/${t.id}/ov`);await settle(A);await A.click('#cv');await A.waitForSelector('#dlg2[open] #cf',{state:'attached'});
+  await goto(A,base,`/trip/${t.id}/ov`);await settle(A);await tripAct(A,'cv');await A.waitForSelector('#dlg2[open] #cf',{state:'attached'});
   await A.setInputFiles('#dlg2 #cf',{name:'cover.jpg',mimeType:'image/jpeg',buffer:Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDNooor1DxD/9k=','base64')});
   await A.waitForFunction(id=>new Promise(r=>{const q=indexedDB.open('reiseplaner');q.onsuccess=()=>{const g=q.result.transaction('trips').objectStore('trips').get(id);g.onsuccess=()=>{q.result.close();r(!!g.result?.img&&g.result.img.startsWith('data:'))}}}),t.id);
   await goto(A,base,'/settings');await A.click('#bx');await A.waitForSelector('#dlg[open] [name=pw]');backup=await save(A,()=>submit(A));
-  await goto(A,base,`/trip/${t.id}/ov`);await settle(A);await A.click('#sh');await A.waitForSelector('#dlg2[open] #sz');
+  await goto(A,base,`/trip/${t.id}/ov`);await settle(A);await tripAct(A,'sh');await A.waitForSelector('#dlg2[open] #sz');
   tripZip=await save(A,()=>A.click('#sz'))});
  after(async()=>{await env.close()});
 

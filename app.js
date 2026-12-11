@@ -1,7 +1,7 @@
 // Einstiegspunkt: Router, Startseite, Kalender, Start der App.
 import*as D from './db.js';
 import*as L from './lib.js';
-import{$,esc,fd,S,toast,showErr,dbErrMsg,loadSettings,route,saveFile}from './ui.js';
+import{$,esc,fd,S,toast,showErr,dbErrMsg,loadSettings,route,saveFile,ic}from './ui.js';
 import{trip,newTrip}from './tabs.js';
 import{settings}from './settings.js';
 import{sheet}from './sheet.js';
@@ -24,7 +24,7 @@ async function home(){
  const rem=await remindersCard();
  $('#app').innerHTML=`<h1>Meine Reisen</h1>${warn}${rem}${ts.length>1?`<div class="chips"><button class="chip${sort==='date'?' on':''}" data-s="date">Nach Datum</button><button class="chip${sort==='name'?' on':''}" data-s="name">Nach Name</button></div>`:''}`
   +(up.map(cd).join('')||'<p class="mut">Noch keine kommende Reise. Lege eine an oder lade Beispieldaten in den Einstellungen.</p>')
-  +(past.length?'<h2>Vergangene und archivierte Reisen</h2>'+past.map(cd).join(''):'')+'<button class="pri fab" id="new" aria-label="Neue Reise">+</button>';
+  +(past.length?'<h2>Vergangene und archivierte Reisen</h2>'+past.map(cd).join(''):'')+'<button class="pri fab" id="new" aria-label="Neue Reise">'+ic('plus',26)+'</button>';
  $('#new').onclick=newTrip;wireAck($('#app'));
  $('#app').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{lsSet('tripSort',b.dataset.s);route()})}
 
@@ -72,7 +72,9 @@ async function router(){
  finally{busy=false;delete app.dataset.busy;app.dataset.route=location.hash;scheduleReminders().catch(()=>{})}}
 
 // ---------------------------------------------------------------- Start
+const NAVI={home:'case',plan:'list',cal:'cal',settings:'sliders'};
 async function boot(){
+ document.querySelectorAll('#nav a').forEach(a=>{a.innerHTML=ic(NAVI[a.dataset.n],22)+'<span>'+a.textContent+'</span>'});
  D.setErrorHandler(e=>showErr(dbErrMsg(e)));
  addEventListener('unhandledrejection',e=>{console.error(e.reason);if(e.reason?.name==='QuotaExceededError')showErr(dbErrMsg(e.reason))});
  try{await D.open();await loadSettings()}
