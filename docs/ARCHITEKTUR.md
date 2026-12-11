@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.3.2, Datenschema 3.
+Stand: Version 6.4.0, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -37,7 +37,7 @@ Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die 
 | `db.js` | Stores, Migrationen 1→2→3, `upgradeData` (dieselbe Umwandlung für lokale Datenbank und importierte Backups), atomare Operationen `deleteTrip`, `replaceAll`, `mergeAll` |
 | `zip.js` | ZIP schreiben/lesen ohne Bibliothek (CRC-32, Größenlimit beim Lesen; Deflate über `CompressionStream`, ohne diese API wird unkomprimiert geschrieben, und komprimierte Einträge lassen sich dann nicht lesen) |
 | `backup.js` | Backup-Format, optionale Verschlüsselung, Prüfung (`checkBackup`), Einlesen älterer JSON-Backups |
-| `app.js` | Router, Startseite, Kalender, Start (`boot`) |
+| `app.js` | Router, Startseite, Kalender (Tageszellen als Knöpfe, Punkte, Tagesliste), Start (`boot`) |
 | `tabs.js` | Reiseansicht mit allen Reitern |
 | `plan.js`, `bookings.js` | Reiseplan (kompakt/Timeline) und Buchungen mit Segmenten; Buchungen erzeugen verknüpfte Plan-Einträge. `bookings.js` enthält auch den Ablauf „Dokument einlesen“ (Prüfdialoge je Art, Speichern) |
 | `invoice.js` | Rein (kein DOM, kein IndexedDB, läuft in Node): setzt Textteile mit Position (PDF-Textebene oder Wortkästen der Texterkennung) zu Zeilen zusammen (`layoutText`, Spalten durch Tabulator getrennt), liest Spaltenblöcke „ANREISE/ABREISE mit Tag, Monat, Wochentag und Uhrzeit untereinander“ (`colLines`; `docText` = beides) und erkennt aus dem Rechnungstext Name, Adresse, Check-in/-out mit Uhrzeit, Gesamtbetrag mit Währung, Nummer, Zahlstatus, Telefon und Website der Unterkunft |
@@ -124,3 +124,10 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 - **Listen** (`card` in `ui.js`): links Typ-Symbol oder Bild, rechts Status-Schild (`bdg`: `ok` grün, `wn` orange, `no` rot; Farben `--ok`, `--warn`, `--err`, in Hell und Dunkel). Unter jeder Überschrift steht eine Summenzeile (`sum`), die nur gefüllte Teile zeigt.
 - **Menüs bündeln Aktionen**: das Reise-Menü (⋯ oben rechts, `#tmn`) ersetzt die sechs Knöpfe am Ende der Übersicht (Titelbild, Teilen/PDF, Kalender, Bearbeiten, Archivieren, Löschen); die Packliste hat ein Menü „Vorlagen“ (`#pm`). Beide nutzen `menu()` (Blatt in `#dlg2`, Einträge `data-m`). Das Detailblatt zeigt eine Icon-Leiste (`.acts`, Aktionen weiter über `data-a`) und ein Schließen-Kreuz.
 - Die Navigation unten wird beim Start mit Icons versehen (`NAVI` in `app.js`); `index.html` bleibt unverändert.
+
+## Buchung, Plan, Planung, Kalender (seit 6.4.0)
+
+- **Neue Buchung ohne Vorab-Menü**: Das Plus öffnet das Formular. „Art“ ist das erste Feld und kennt fünf Gruppen (`BOOK_GROUPS` in `lib.js`); bei Bahn/Bus/Fähre/Transfer und bei Restaurant/Aktivität/Ticket/Sonstiges wählt eine zweite Auswahl die gespeicherte Art. Ein Wechsel der Gruppe öffnet das Formular neu und nimmt die Eingaben mit (`carryBooking`: Datum ↔ erstes Segment). Das Datenmodell bleibt unverändert (elf `type`-Werte, Schema 3).
+- **Neuer Plan-Eintrag**: Das Plus öffnet `itemForm` direkt. Ein Ort wird nur gespeichert, wenn man ihn über die Auswahl sucht oder anlegt; Datum leer = Idee.
+- **Planung**: Tagesblock statt gleich großer Karten. Mehrtägige Unterkünfte und Mietwagen erscheinen an jedem Tag als schlanke Zeile (`L.slimRow`: „Check-in 14:00 · 4 Nächte“, „Nacht 2 von 4“, „Check-out 11:00“), die eigentlichen Einträge stehen in einer Karte mit Zeitspalte. Oben fassen Kurzchips (Tage geplant, Überschneidungen, Ideen) zusammen.
+- **Kalender**: Start und Ende der Reise kräftig, übrige Reisetage hell, Punkt an Tagen mit Terminen (Unterkunft zählt nicht), Tippen auf einen Tag zeigt nur dessen Termine, ohne Auswahl die Monatsliste nach Tagen gruppiert. Vor/Zurück sind Icon-Knöpfe.

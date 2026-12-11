@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import*as D from '../../db.js';
+import*as L from '../../lib.js';
 
 const wipe=async()=>{await D.close();await new Promise((res,rej)=>{const r=indexedDB.deleteDatabase('reiseplaner');r.onsuccess=res;r.onerror=()=>rej(r.error)})};
 const raw=(name,ver,up)=>new Promise((res,rej)=>{const r=indexedDB.open(name,ver);r.onupgradeneeded=()=>up(r.result,r.transaction);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
@@ -125,3 +126,7 @@ test('enBlob/deBlob: Datensätze ohne Blob bleiben unverändert, ein Blob-Fehler
  await wipe();const errs=[];D.setErrorHandler(e=>errs.push(e));
  const kaputt={id:'k',tripId:'t1',blob:{arrayBuffer:async()=>{throw new Error('Datei nicht lesbar')}}};
  await assert.rejects(()=>D.put('docs',kaputt),/Datei nicht lesbar/);assert.equal(errs.length,1);D.setErrorHandler(null)});
+
+test('Buchungsgruppen (lib) und Teilstrecken-Arten (db.SEG) stimmen überein',()=>{
+  assert.deepEqual(L.BOOK_GROUPS.filter(g=>g.seg).flatMap(g=>g.t.map(x=>x[0])).sort(),[...D.SEG].sort());
+});

@@ -2,9 +2,9 @@
 import*as D from './db.js';
 import*as L from './lib.js';
 import{$,esc,httpUrl,fd,fdw,rows,S,cost,toast,form,pick,card,fab,route,saveFile,applyTheme,ic,menu,sum,bdg}from './ui.js';
-import{typeIc,badgeIc,TYPE_IC}from './icons.js';
+import{typeIc,badgeIc}from './icons.js';
 import{planTab,addToPlan}from './plan.js';
-import{bookTab,BT,bookingForm,importDoc,bdate}from './bookings.js';
+import{bookTab,bookingForm,importDoc,bdate}from './bookings.js';
 import{sheet,edit,taskForm,stationForm,infoForm,attachDoc,INFO_CATS}from './sheet.js';
 import{mapTab}from './map.js';
 import{searchPlace,photoUrl,backfill,coverPicker,coverCandidates,setCover}from './places.js';
@@ -81,7 +81,7 @@ async function add(){
  if(tab==='docs')return attachDoc(t);
  if(tab==='items')await addToPlan(t);
  else if(tab==='places'){const p=await searchPlace(t);if(p){route();return sheet('place',p.id)}}
- else if(tab==='bookings'){const i=await pick('Art der Buchung',BT,BT.map(x=>TYPE_IC[x]));if(i!=null)await bookingForm(t,BT[i])}
+ else if(tab==='bookings')await bookingForm(t);
  else if(tab==='tasks')await taskForm(t);
  else if(tab==='stations')await stationForm(t);
  else if(tab==='infos')await infoForm(t);

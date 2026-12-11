@@ -8,6 +8,8 @@ import{backfill}from './places.js';
 import{parseDocument,KINDS,DOC_KINDS,keepText}from './docparse.js';
 import{readDoc}from './readdoc.js';
 
+const ls=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 export const BT=['Flug','Zug','Bus','Mietwagen','Fähre','Transfer','Unterkunft','Restaurantreservierung','Aktivität','Eintrittskarte','Sonstige Buchung'];
 export const bdate=b=>b.date||b.segs?.[0]?.date||'';
 const ITEM_TYPE={Restaurantreservierung:'Restaurant','Sonstige Buchung':'Sonstiges',Eintrittskarte:'Ticket'};
@@ -28,19 +30,29 @@ export async function genItems(b){
  for(const x of await rows('items',b.tripId))if(x.bookingId===b.id&&x.auto)await D.del('items',x.id);
  for(const x of mkItems(b))await D.put('items',x)}
 
+/** Buchungsformular. Neue Buchung: Art (5 Gruppen, dann ggf. genauer) wird im Formular gewählt, letzte Art vorbelegt; type/b nur zum Vorbelegen oder Bearbeiten. */
 export async function bookingForm(t,type,b={}){
- const pls=await rows('places',t.id),sg=D.SEG.includes(type),ac=type==='Unterkunft',mc=type==='Mietwagen';
- const f=[sg?{k:'title',l:'Bezeichnung (optional)'}:{k:'title',l:ac?'Name der Unterkunft':'Bezeichnung',r:1},
-  !sg&&!mc?{k:'placeId',l:ac?'Unterkunft aus Orten':'Ort (optional)',t:'select',o:placeOpts(pls)}:null,
-  ...(sg?[{k:'segs',t:'segs'}]:[{k:'date',l:ac?'Check-in':mc?'Abholung am':'Datum',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},...(ac||mc?[{k:'endDate',l:ac?'Check-out':'Rückgabe am',t:'date',h:1},{k:'end',l:'Uhrzeit',t:'time',h:1}]:[])]),
-  {k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungsnummer'},{k:'status',l:'Status',t:'select',o:['bestätigt','offen','storniert']},
-  {k:'price',l:'Preis',t:'money',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},
-  {k:'remind',l:ac?'Erinnerung (Check-in / Check-out)':'Erinnerung',t:'select',o:L.REMIND_OPTS}];
- const base={tripId:t.id,type,status:'bestätigt',cur:'EUR',...(!sg&&{date:t.start}),...b,segs:Array.isArray(b.segs)?b.segs:[]};
- const o=await form((b.id?'Buchung bearbeiten: ':'Neue Buchung: ')+type,f,{...base,__t:t,__d:t.start});if(!o)return;
- o.cur=(o.cur||'EUR').trim().toUpperCase();
- if(sg&&!o.title)o.title=segTitle(type,o.segs);
- await genItems(await D.put('bookings',o))}
+ const pls=await rows('places',t.id),nw=!b.id;
+ type=type||b.type||ls('bookType','Unterkunft');if(!BT.includes(type))type='Unterkunft';
+ let v={tripId:t.id,status:'bestätigt',cur:'EUR',...b,type,segs:Array.isArray(b.segs)?b.segs:[]};
+ for(;;){ // Art wechseln (nur neue Buchung): Dialog mit mitgenommenen Eingaben neu öffnen
+  const G=L.bookGroup(v.type),sg=!!G.seg,ac=v.type==='Unterkunft',mc=v.type==='Mietwagen',sub=G.t.length>1;
+  if(nw&&!sg&&!v.date)v.date=t.start;
+  const f=[nw?{k:'__g',l:'Art',t:'select',o:L.BOOK_GROUPS.map(x=>x.g),sw:1,h:sub}:null,
+   sub?{k:'type',l:G.l,t:'select',o:G.t,h:nw}:null,
+   sg?{k:'title',l:'Bezeichnung (optional)'}:{k:'title',l:ac?'Name der Unterkunft':'Bezeichnung',r:1},
+   !sg&&!mc?{k:'placeId',l:ac?'Unterkunft aus Orten':'Ort (optional)',t:'select',o:placeOpts(pls)}:null,
+   ...(sg?[{k:'segs',t:'segs'}]:[{k:'date',l:ac?'Check-in':mc?'Abholung am':'Datum',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},...(ac||mc?[{k:'endDate',l:ac?'Check-out':'Rückgabe am',t:'date',h:1},{k:'end',l:'Uhrzeit',t:'time',h:1}]:[])]),
+   {k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungsnummer'},{k:'status',l:'Status',t:'select',o:['bestätigt','offen','storniert']},
+   {k:'price',l:'Preis',t:'money',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},
+   {k:'remind',l:ac?'Erinnerung (Check-in / Check-out)':'Erinnerung',t:'select',o:L.REMIND_OPTS}];
+  const o=await form(nw?'Neue Buchung':'Buchung bearbeiten: '+v.type,f,{...v,__g:G.g,__t:t,__d:t.start});if(!o)return;
+  if(nw&&o.__g!==G.g){v=L.carryBooking(o,L.BOOK_GROUPS.find(x=>x.g===o.__g).t[0][0]);delete v.__g;continue}
+  delete o.__g;
+  o.cur=(o.cur||'EUR').trim().toUpperCase();
+  if(sg&&!o.title)o.title=segTitle(o.type,o.segs);
+  lsSet('bookType',o.type);
+  await genItems(await D.put('bookings',o));return}}
 
 // ---------------------------------------------------------------- Dokument einlesen
 const norm=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();

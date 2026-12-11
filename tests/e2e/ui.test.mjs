@@ -1,7 +1,7 @@
 // Oberfläche (6.2.0): Icons, Zähler an den Reitern, Kacheln und Status in der Übersicht, gebündelte Menüs, Icon-Leiste im Detailblatt.
 import{describe,it,before,after}from'node:test';
 import assert from'node:assert/strict';
-import{launch,goto,dbAll,settle,tripAct,packAct,fill,submit,addDays}from'./support.mjs';
+import{launch,goto,dbAll,settle,tripAct,packAct,fill,submit,addDays,newBooking,pickArt}from'./support.mjs';
 
 let env,page,base,TRIP,START;
 const ok=(c,m)=>assert.ok(c,m);
@@ -73,14 +73,39 @@ describe('Oberfläche: Icons, Zähler, Kacheln, Menüs',()=>{
   ok(await page.locator('#dlg[open] .acts button svg').count()>=3,'Icons in der Leiste');
   await page.click('#dlg [data-a=x]');await page.waitForTimeout(100);assert.equal(await page.locator('#dlg[open]').count(),0)});
 
- it('Plus-Menü „Art der Buchung“ zeigt Icons',async()=>{
-  await tab('bookings');await page.click('[data-fab]');await page.waitForSelector('#dlg2[open] .opt');
-  assert.equal(await page.locator('#dlg2 .opt[data-i] svg').count(),11);await closeDlg()});
+ it('Neue Buchung: Plus öffnet gleich das Formular, die Art wird dort in fünf Gruppen gewählt und Eingaben wandern mit',async()=>{
+  await tab('bookings');await page.click('[data-fab]');await page.waitForSelector('#dlg[open] [name=__g]');
+  assert.equal(await page.locator('#dlg2[open]').count(),0,'kein Vorab-Menü mehr');
+  assert.equal(await page.locator('#dlg h2').innerText(),'Neue Buchung');
+  assert.deepEqual(await page.locator('#dlg [name=__g] option').allInnerTexts(),['Unterkunft','Flug','Bahn, Bus, Fähre','Mietwagen','Restaurant, Aktivität, Sonstiges']);
+  await pickArt(page,'Flug');await page.waitForSelector('#dlg[open] .seg');
+  await fill(page,{title:'Mitgenommen',provider:'Testlinie'});await page.fill('#dlg [name=sd]',addDays(START,2));await page.fill('#dlg [name=sz]','07:15');
+  await pickArt(page,'Unterkunft');await page.waitForSelector('#dlg[open] [name=date]');
+  assert.equal(await page.inputValue('#dlg [name=title]'),'Mitgenommen','Bezeichnung bleibt');assert.equal(await page.inputValue('#dlg [name=provider]'),'Testlinie','Anbieter bleibt');
+  assert.equal(await page.inputValue('#dlg [name=date]'),addDays(START,2),'Datum kommt aus dem ersten Segment');assert.equal(await page.inputValue('#dlg [name=time]'),'07:15');
+  assert.equal(await page.locator('#dlg [name=type]').count(),0,'Unterkunft hat keine Unterauswahl');
+  await pickArt(page,'Bahn, Bus, Fähre');await page.waitForSelector('#dlg[open] .seg');
+  assert.deepEqual(await page.locator('#dlg [name=type] option').allInnerTexts(),['Zug','Bus','Fähre','Transfer (Taxi, Shuttle)']);
+  assert.equal(await page.inputValue('#dlg [name=sd]'),addDays(START,2),'Datum wird erstes Segment');
+  await closeDlg()});
+
+ it('Neue Buchung: gespeicherte Art bleibt (Bus, Restaurant), die zuletzt benutzte Art ist vorbelegt, beim Bearbeiten gibt es nur die Unterauswahl',async()=>{
+  await tab('bookings');await newBooking(page,'Bahn, Bus, Fähre','Bus');
+  await page.fill('#dlg [name=sf]','Bangkok');await page.fill('#dlg [name=sto]','Ayutthaya');await page.fill('#dlg [name=sd]',addDays(START,2));await submit(page);await settle(page);
+  await page.click('[data-fab]');await page.waitForSelector('#dlg[open] [name=__g]');
+  assert.equal(await page.inputValue('#dlg [name=__g]'),'Bahn, Bus, Fähre','zuletzt benutzte Gruppe');assert.equal(await page.inputValue('#dlg [name=type]'),'Bus','zuletzt benutzte Art');await closeDlg();
+  await newBooking(page,'Restaurant, Aktivität, Sonstiges','Restaurantreservierung');
+  await fill(page,{title:'Testessen',date:addDays(START,2),time:'19:00'});await submit(page);await settle(page);
+  const bk=await dbAll(page,'bookings'),it=await dbAll(page,'items');
+  assert.equal(bk.find(b=>b.title.startsWith('Bus:')).type,'Bus');assert.equal(bk.find(b=>b.title==='Testessen').type,'Restaurantreservierung');
+  ok(it.some(i=>i.title==='Testessen'&&i.type==='Restaurant'&&i.auto),'Plan-Eintrag der Restaurantreservierung ist ein Restaurant');
+  await page.click('.card[data-k=booking]:has-text("Testessen")');await page.waitForSelector('#dlg[open] [data-a=edit]');await page.click('#dlg [data-a=edit]');await page.waitForSelector('#dlg[open] [name=title]');
+  assert.equal(await page.locator('#dlg [name=__g]').count(),0,'beim Bearbeiten keine Gruppenwahl');assert.equal(await page.inputValue('#dlg [name=type]'),'Restaurantreservierung');
+  assert.match(await page.locator('#dlg h2').innerText(),/^Buchung bearbeiten/);await closeDlg()});
 
  it('Hohe Formulare passen in den sichtbaren Bereich und lassen sich bis zum Speichern scrollen (iPhone-Safari schnitt oben ab)',async()=>{
   const vs=page.viewportSize();await page.setViewportSize({width:390,height:520});
-  try{await tab('bookings');await page.click('[data-fab]');await page.waitForSelector('#dlg2[open] .opt');
-   await page.locator('#dlg2[open] .opt',{hasText:'Unterkunft'}).first().click();await page.waitForSelector('#dlg[open] [name=title]');
+  try{await tab('bookings');await newBooking(page,'Unterkunft');await page.waitForSelector('#dlg[open] [name=title]');
    const g=()=>page.evaluate(()=>{const d=document.querySelector('#dlg[open]'),r=d.getBoundingClientRect(),b=d.querySelector('button.pri[value=ok]').getBoundingClientRect();return{top:r.top,bottom:r.bottom,h:innerHeight,sh:d.scrollHeight,ch:d.clientHeight,st:d.scrollTop,bb:b.bottom}});
    let m=await g();ok(m.top>=0,'Oberkante sichtbar: '+JSON.stringify(m));ok(m.bottom<=m.h+1,'Unterkante sichtbar: '+JSON.stringify(m));ok(m.sh>m.ch,'Formular ist höher als das Blatt und scrollt: '+JSON.stringify(m));
    await page.evaluate(()=>{const d=document.querySelector('#dlg[open]');d.scrollTop=d.scrollHeight});
@@ -89,8 +114,7 @@ describe('Oberfläche: Icons, Zähler, Kacheln, Menüs',()=>{
   finally{await closeDlg();await page.setViewportSize(vs)}});
 
  it('Preisfeld: zeigt 1.510,00, liest deutsche und englische Eingaben, meldet Unlesbares; die Karte zeigt den Betrag deutsch',async()=>{
-  await tab('bookings');await page.click('[data-fab]');await page.waitForSelector('#dlg2[open] .opt');
-  await page.locator('#dlg2[open] .opt',{hasText:'Unterkunft'}).first().click();await page.waitForSelector('#dlg[open] [name=title]');
+  await tab('bookings');await newBooking(page,'Unterkunft');await page.waitForSelector('#dlg[open] [name=title]');
   const p=page.locator('#dlg[open] [name=price]');
   try{
    assert.equal(await p.getAttribute('inputmode'),'decimal');assert.equal(await p.getAttribute('type'),'text');

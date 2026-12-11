@@ -44,6 +44,19 @@ export function rlabel(r){
  if(r.k==='e')return(ac?'Check-out ':'Ankunft ')+(i.end||'');
  return i.endDate&&i.endDate>i.date?(ac?'Check-in ':'ab ')+(i.time||''):(i.time||'')+(i.end?'–'+i.end:'')}
 
+/** Tage zwischen zwei Datumstexten (b − a). */
+export const daysBetween=(a,b)=>Math.round((toMin(b)-toMin(a))/1440);
+
+/** Schlanke Zeile statt Karte im Tagesplan: mehrtägige Unterkünfte und Mietwagen (alle Tage) sowie Zwischentage anderer mehrtägiger Einträge.
+ *  Liefert {lead,tail} (Text vorn fett, Text hinten gedämpft) oder null, wenn die Zeile eine normale Zeile bleibt. */
+export function slimRow(r){
+ const i=r.i;if(!i||i._task||!i.date||!i.endDate||i.endDate<=i.date)return null;
+ const ac=i.type==='Unterkunft',mc=i.type==='Mietwagen',n=daysBetween(i.date,i.endDate),k=daysBetween(i.date,r.d)+1;
+ if(!ac&&!mc)return r.k==='c'?{lead:'läuft',tail:''}:null;
+ if(r.k==='s')return{lead:(ac?'Check-in ':'Abholung ')+(i.time||'').trim(),tail:ac?`${n} ${n===1?'Nacht':'Nächte'}`:`${n} ${n===1?'Tag':'Tage'}`};
+ if(r.k==='c')return{lead:ac?'Übernachtung':'Mietwagen',tail:`${ac?'Nacht':'Tag'} ${k} von ${n}`};
+ return{lead:(ac?'Check-out ':'Rückgabe ')+(i.end||'').trim(),tail:''}}
+
 /** Freie Zeitfenster zwischen terminierten Einträgen eines Tages. Rückgabe: Map Zeile -> freie Minuten davor. */
 export function dayGaps(rows,min=30){
  const out=new Map();let prev=null;
@@ -104,6 +117,22 @@ export function guessKind(cat=''){
  return'Sonstiges'}
 
 // ---------------------------------------------------------------- Erinnerungen
+/** Buchungsarten in fünf Gruppen für das Formular: g Name, seg Teilstrecken (Von/Nach), l Beschriftung der Unterauswahl, t gespeicherte Arten [Wert, Anzeige]. Die gespeicherten Arten bleiben unverändert. */
+export const BOOK_GROUPS=[
+ {g:'Unterkunft',t:[['Unterkunft','Unterkunft']]},
+ {g:'Flug',seg:1,t:[['Flug','Flug']]},
+ {g:'Bahn, Bus, Fähre',seg:1,l:'Verkehrsmittel',t:[['Zug','Zug'],['Bus','Bus'],['Fähre','Fähre'],['Transfer','Transfer (Taxi, Shuttle)']]},
+ {g:'Mietwagen',t:[['Mietwagen','Mietwagen']]},
+ {g:'Restaurant, Aktivität, Sonstiges',l:'Genauer',t:[['Restaurantreservierung','Restaurant (Reservierung)'],['Aktivität','Aktivität'],['Eintrittskarte','Eintrittskarte / Ticket'],['Sonstige Buchung','Sonstiges']]}];
+/** Gruppe einer gespeicherten Buchungsart (unbekannt → Unterkunft). */
+export const bookGroup=type=>BOOK_GROUPS.find(x=>x.t.some(y=>y[0]===type))||BOOK_GROUPS[0];
+/** Eingaben beim Wechsel der Art mitnehmen: Teilstrecken ↔ Datum/Uhrzeit (erstes Segment). Schreibt nichts, liefert eine Kopie. */
+export const carryBooking=(o,type)=>{
+ const a=!!bookGroup(o.type).seg,b=!!bookGroup(type).seg,n={...o,type};
+ if(a&&!b){const s=Array.isArray(o.segs)?o.segs[0]||{}:{};n.date=s.date||'';n.time=s.time||'';n.endDate='';n.end='';n.segs=[]}
+ else if(!a&&b){n.segs=o.date?[{date:o.date,time:o.time||''}]:[];for(const k of['date','time','endDate','end'])delete n[k]}
+ if(b||type==='Mietwagen')delete n.placeId; // dort gibt es kein Ortsfeld
+ return n};
 export const REMIND_OPTS=[['','Keine Erinnerung'],['15','15 Minuten vorher'],['60','1 Stunde vorher'],['180','3 Stunden vorher'],['1440','1 Tag vorher'],['2880','2 Tage vorher'],['10080','1 Woche vorher']];
 const lead=v=>v===''||v==null||isNaN(+v)?null:+v;
 /** Alle konfigurierten Erinnerungen als Liste {key,tripId,title,at,...} (at = Wanduhr-Minuten), nach Zeit sortiert.

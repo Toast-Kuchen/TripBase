@@ -4,7 +4,7 @@ Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chrono
 
 **Alle Daten liegen lokal im Browser (IndexedDB) auf deinem Gerät.** Es gibt kein Benutzerkonto, keinen Server und keine Cloud. Deshalb sind regelmäßige Backups wichtig (siehe [Backup und Wiederherstellung](#backup-und-wiederherstellung)).
 
-Stand: Version 6.3.2, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs, Tesseract.js (lokal) für die Texterkennung von Fotos und Scans. Kein Framework, kein TypeScript, kein Bundler.
+Stand: Version 6.4.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs, Tesseract.js (lokal) für die Texterkennung von Fotos und Scans. Kein Framework, kein TypeScript, kein Bundler.
 
 > Wichtig vorab: Die App wurde in einer Linux-Umgebung mit Chrome getestet (Unit- und End-to-End-Tests, siehe `docs/TESTBERICHT.md`). **Ein Test auf echtem iPhone-Safari steht noch aus.** Bitte nach der Installation die Checkliste unter [iPhone-Test](#iphone-test-checkliste) durchgehen.
 
@@ -138,6 +138,7 @@ Das war in dieser Umgebung nicht möglich. Bitte einmal prüfen:
 - [ ] Karte (online), Wetter, Kurse
 - [ ] Hell/Dunkel, Tastatur verdeckt keine Eingabefelder, Dialoge lassen sich bedienen
 - [ ] Oberfläche 6.2.0: Icons in Navigation und Reitern sichtbar, Zähler an den Reitern, Kacheln der Übersicht, Reise-Menü (⋯ oben rechts), Icon-Leiste im Detailblatt, Farben der Status-Schilder in Hell und Dunkel
+- [ ] Oberfläche 6.4.0 auf dem iPhone: Neue Buchung (Plus) öffnet gleich das Formular, „Art“ wechseln nimmt Eingaben mit; Plan-Plus öffnet „Neuer Eintrag“, „Ort suchen“ im Formular; Planung mit Tagesblöcken und schlanken Unterkunftszeilen (hell/dunkel); Kalender: Zahlen ausgerichtet, Pfeil-Icons, Tag antippen, Punkte, Start/Ende farbig
 
 ## Backup und Wiederherstellung
 

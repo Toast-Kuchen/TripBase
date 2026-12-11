@@ -133,3 +133,42 @@ test('ICS: gültige Struktur, Escaping, Faltung, Erinnerungen als VALARM',()=>{
   assert.equal((ics.match(/BEGIN:VEVENT/g)||[]).length,(ics.match(/END:VEVENT/g)||[]).length);
   assert.ok(!ics.includes('Idee'),'Einträge ohne Datum werden nicht exportiert');
 });
+
+test('Buchungsgruppen: fünf Gruppen decken alle gespeicherten Arten genau einmal ab',()=>{
+  assert.equal(L.BOOK_GROUPS.length,5);
+  const arts=L.BOOK_GROUPS.flatMap(g=>g.t.map(x=>x[0]));
+  assert.deepEqual([...arts].sort(),['Aktivität','Bus','Eintrittskarte','Fähre','Flug','Mietwagen','Restaurantreservierung','Sonstige Buchung','Transfer','Unterkunft','Zug'].sort());
+  assert.equal(new Set(arts).size,arts.length);
+  assert.deepEqual(L.BOOK_GROUPS.filter(g=>g.seg).flatMap(g=>g.t.map(x=>x[0])).sort(),['Bus','Fähre','Flug','Transfer','Zug'].sort(),'Teilstrecken-Arten wie db.SEG');
+  assert.equal(L.bookGroup('Fähre').g,'Bahn, Bus, Fähre');assert.equal(L.bookGroup('Eintrittskarte').g,'Restaurant, Aktivität, Sonstiges');
+  assert.equal(L.bookGroup('gibt-es-nicht').g,'Unterkunft','Unbekanntes fällt auf Unterkunft zurück');
+});
+test('carryBooking nimmt Eingaben mit: Datum ↔ erstes Segment, Ortsfeld nur wo es existiert',()=>{
+  const a=L.carryBooking({type:'Unterkunft',title:'X',provider:'P',date:'2027-02-04',time:'14:00',endDate:'2027-02-08',end:'11:00',placeId:'p1'},'Flug');
+  assert.equal(a.type,'Flug');assert.deepEqual(a.segs,[{date:'2027-02-04',time:'14:00'}]);
+  for(const k of['date','time','endDate','end','placeId'])assert.ok(!(k in a),k+' entfällt');
+  assert.equal(a.title,'X');assert.equal(a.provider,'P');
+  const b=L.carryBooking({type:'Zug',title:'T',segs:[{from:'A',to:'B',date:'2027-03-01',time:'08:00'},{from:'B',to:'A',date:'2027-03-05'}]},'Sonstige Buchung');
+  assert.equal(b.date,'2027-03-01');assert.equal(b.time,'08:00');assert.deepEqual(b.segs,[]);assert.equal(b.endDate,'');
+  const c=L.carryBooking({type:'Unterkunft',placeId:'p1',date:'2027-02-04'},'Mietwagen');assert.ok(!('placeId' in c),'Mietwagen hat kein Ortsfeld');
+  const d=L.carryBooking({type:'Aktivität',placeId:'p1',date:'2027-02-04'},'Unterkunft');assert.equal(d.placeId,'p1');assert.equal(d.date,'2027-02-04');
+  const e=L.carryBooking({type:'Flug',title:'F',segs:[]},'Unterkunft');assert.equal(e.date,'');assert.deepEqual(e.segs,[]);
+});
+
+test('daysBetween zählt Kalendertage, auch über Sommerzeit',()=>{
+  assert.equal(L.daysBetween('2027-02-04','2027-02-08'),4);assert.equal(L.daysBetween('2027-03-27','2027-03-29'),2);assert.equal(L.daysBetween('2027-02-08','2027-02-04'),-4);
+});
+test('slimRow: Unterkunft und Mietwagen als schlanke Zeilen, Zwischentage anderer Einträge, sonst null',()=>{
+  const h={id:'h',type:'Unterkunft',title:'Hotel',date:'2027-02-04',time:'14:00',endDate:'2027-02-06',end:'11:00'};
+  const R=L.expand([h]);assert.equal(R.length,3);
+  assert.deepEqual(L.slimRow(R[0]),{lead:'Check-in 14:00',tail:'2 Nächte'});
+  assert.deepEqual(L.slimRow(R[1]),{lead:'Übernachtung',tail:'Nacht 2 von 2'});
+  assert.deepEqual(L.slimRow(R[2]),{lead:'Check-out 11:00',tail:''});
+  const one=L.expand([{...h,endDate:'2027-02-05'}]);assert.equal(L.slimRow(one[0]).tail,'1 Nacht');
+  const m=L.expand([{id:'m',type:'Mietwagen',title:'Auto',date:'2027-02-04',time:'10:00',endDate:'2027-02-07',end:'09:00'}]);
+  assert.deepEqual(m.map(L.slimRow),[{lead:'Abholung 10:00',tail:'3 Tage'},{lead:'Mietwagen',tail:'Tag 2 von 3'},{lead:'Mietwagen',tail:'Tag 3 von 3'},{lead:'Rückgabe 09:00',tail:''}]);
+  const x=L.expand([{id:'x',type:'Aktivität',title:'Trek',date:'2027-02-04',time:'08:00',endDate:'2027-02-06',end:'16:00'}]);
+  assert.equal(L.slimRow(x[0]),null,'Start bleibt normale Zeile');assert.deepEqual(L.slimRow(x[1]),{lead:'läuft',tail:''});assert.equal(L.slimRow(x[2]),null,'Ende bleibt normale Zeile');
+  assert.equal(L.slimRow({i:{id:'e',type:'Unterkunft',date:'2027-02-04',time:'15:00'},d:'2027-02-04',k:'s'}),null,'eintägig = normale Zeile');
+  assert.equal(L.slimRow({i:{_task:true,type:'Aufgabe',date:'2027-02-04'},d:'2027-02-04',k:'s'}),null);
+});

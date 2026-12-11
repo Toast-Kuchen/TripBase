@@ -66,6 +66,13 @@ export async function fill(page,vals,dlg='#dlg'){
   if(tag.startsWith('SELECT'))await el.selectOption(v);
   else if(tag.endsWith('checkbox'))await el.setChecked(!!v);
   else await el.fill(String(v))}}
+/** Art im offenen Buchungsformular wählen (Gruppe, bei Bedarf „genauer“); wartet, bis das Formular zur Art passt. */
+export async function pickArt(page,group,sub){
+ await page.waitForSelector('#dlg[open] [name=__g]');
+ if(await page.inputValue('#dlg[open] [name=__g]')!==group){await page.selectOption('#dlg[open] [name=__g]',group);await page.waitForFunction(g=>document.querySelector('#dlg[open] [name=__g]')?.value===g,group)}
+ if(sub)await page.selectOption('#dlg[open] [name=type]',sub)}
+/** Neue Buchung über das Plus, danach Art wählen. */
+export async function newBooking(page,group,sub){await page.click('[data-fab]');await pickArt(page,group,sub)}
 export const submit=(page,dlg='#dlg')=>page.locator(`${dlg}[open] button.pri[value=ok]`).click();
 export const hash=page=>page.evaluate(()=>location.hash);
 /** Seite per Hash öffnen und warten, bis die App diese Route fertig gezeichnet hat. */
