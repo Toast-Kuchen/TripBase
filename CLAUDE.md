@@ -6,13 +6,14 @@ Hinweise für Claude Code zur Arbeit in diesem Repository.
 
 **Reiseplaner** (Repo `tripbase`, npm-Name `reiseplaner`): persönliche, offline-fähige PWA zur Reiseplanung, iPhone-first.
 Alle Nutzerdaten liegen lokal in IndexedDB. Kein Konto, kein eigener Server, keine Cloud, keine Telemetrie.
-Version 6.0.0, Datenschema 3. Sprache von Oberfläche, Kommentaren, Doku und Commit-Texten: **Deutsch**.
+Version 6.1.0, Datenschema 3. Sprache von Oberfläche, Kommentaren, Doku und Commit-Texten: **Deutsch**.
 
 ## Technik – bewusste Entscheidungen (nicht ändern ohne Auftrag)
 
 - **Vanilla-JavaScript mit ES-Modulen. Kein Framework, kein TypeScript, kein Bundler.** Keine neuen Laufzeit-Abhängigkeiten einführen.
 - Die Dateien im Wurzelverzeichnis *sind* die ausgelieferten Dateien. Der Build kopiert sie nur nach `dist/` und stempelt die Service-Worker-Version.
-- Einzige Laufzeit-Abhängigkeit: Leaflet 1.9.4, lokal unter `vendor/leaflet/` (kein CDN; neu erzeugen mit `npm run vendor`). `vendor/` nicht von Hand bearbeiten.
+- Laufzeit-Abhängigkeiten (beide lokal unter `vendor/`, kein CDN; neu erzeugen mit `npm run vendor`, `vendor/` nicht von Hand bearbeiten): Leaflet 1.9.4 (Karte) und seit 6.1.0 auf ausdrücklichen Wunsch pdf.js 6.5.438, Legacy-Build (PDF-Text für „Rechnung einlesen“). Weitere nur auf Auftrag.
+- `.npmrc` setzt `omit=optional`, damit pdf.js sein natives Canvas-Paket (nur für Node) nicht mitinstalliert. Nicht entfernen.
 - Dev-Abhängigkeiten: `fake-indexeddb` (Unit-Tests), `playwright-core` (E2E, nutzt installiertes Chrome, lädt keine Browser).
 - Node ≥ 20.
 
@@ -40,7 +41,7 @@ Schichten (Details: `docs/ARCHITEKTUR.md`):
 | Schicht | Dateien |
 |---|---|
 | Oberfläche | `app.js` (Router, Startseite, Kalender, `boot`), `tabs.js` (Reiseansicht/Reiter), `plan.js`, `bookings.js`, `places.js`, `map.js`, `sheet.js` (Details, Bearbeiten, Löschen mit Aufräumen, Dokumente), `settings.js` (Einstellungen, Backup/Restore, Beispieldaten), `share.js`, `reminders.js`, `extras.js` (Wetter, Kurse, PDF), `ui.js` (gemeinsame Helfer) |
-| Fachlogik (rein) | `lib.js` (kein DOM, kein IndexedDB, läuft in Node), `backup.js`, `zip.js` (nur Web-Crypto/CompressionStream) |
+| Fachlogik (rein) | `lib.js` (kein DOM, kein IndexedDB, läuft in Node), `invoice.js` (Rechnungstext → Unterkunft, Adresse, Daten, Betrag, Nummer; Heuristik für DE/EN), `backup.js`, `zip.js` (nur Web-Crypto/CompressionStream) |
 | Daten | `db.js` (IndexedDB, Stores, Migrationen, atomare Mehr-Store-Transaktionen) |
 | Hülle | `index.html`, `manifest.webmanifest`, `sw.js`, `style.css`, Icons |
 | Optionaler Proxy | `worker.js` + `wrangler.toml` (Cloudflare Worker für Google Places) |
@@ -65,6 +66,7 @@ Schichten (Details: `docs/ARCHITEKTUR.md`):
 - **Keine Secrets im Repo.** Google-Schlüssel nur als Wrangler-Secret (`GOOGLE_PLACES_API_KEY`). `check` scannt nach Schlüsselmustern und bricht bei vorhandener `.env` ab.
 - Service Worker beantwortet nur Anfragen derselben Herkunft (Cache-First); externe Dienste gehen direkt ins Netz – keine fremden Antworten cachen (OSM-Kachel-Richtlinie).
 - Teilen (PDF/ZIP): Infos, Notizen, Aufgaben standardmäßig abgewählt lassen.
+- **Rechnung einlesen** (`bookings.js` + `invoice.js`): Rechnungen werden **nur auf dem Gerät** gelesen, nie an einen Dienst gesendet (auch keine Texterkennung über Cloud-Dienste). Das Ergebnis ist ein Vorschlag, der immer im Prüfdialog landet. pdf.js nur per `import('./vendor/pdfjs/pdf.min.mjs')` laden und beide Dateien in der Precache-Liste lassen; `isEvalSupported:false`; aufräumen mit `task.destroy()` (nicht `doc.destroy()`). Die Dateiauswahl muss synchron aus dem Tippen starten (Safari). Ort, Buchung, Plan-Einträge und Dokument werden mit `D.putAll` in einer Transaktion geschrieben. Neue Rechnungsformate: Beispiel in `tests/unit/invoice.test.mjs` ergänzen (erfundene Daten, nie echte).
 
 ## Code-Stil
 
@@ -82,4 +84,4 @@ Schichten (Details: `docs/ARCHITEKTUR.md`):
 
 `README.md` (Bedienung, Deployment, APIs), `docs/ARCHITEKTUR.md`, `docs/DATENMODELL.md`, `docs/ANFORDERUNGEN.md`, `docs/EINSCHRAENKUNGEN.md`, `docs/TESTBERICHT.md`. Bei Änderungen an Verhalten, Datenmodell oder Testzahlen die betroffenen Dokumente mitpflegen.
 
-Hinweis: README erwähnt `.env.example` und `.gitignore`, beide fehlen derzeit im Repository. `dist/` und `node_modules/` nicht committen.
+Hinweis: README erwähnt `.env.example`, die Datei fehlt weiter im Repository (`.gitignore` gibt es seit 6.1.0). `dist/` und `node_modules/` nicht committen.
