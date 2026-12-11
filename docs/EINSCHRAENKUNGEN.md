@@ -1,6 +1,6 @@
 # Bekannte Einschränkungen und offene Punkte
 
-Stand: Version 6.3.2. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht Überprüftes, (B) Plattformgrenzen, (C) technische Grenzen der App und (D) bewusst nicht Umgesetztes.
+Stand: Version 6.4.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht Überprüftes, (B) Plattformgrenzen, (C) technische Grenzen der App und (D) bewusst nicht Umgesetztes.
 
 ## A. Nicht überprüft
 
@@ -26,7 +26,7 @@ Stand: Version 6.3.2. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht
 ## C. Technische Grenzen der App
 
 1. **Zeiten ohne Zeitzonenlogik.** Orts­zeit am Reiseziel als Text; keine Umrechnung, keine Berechnung von Flugdauer über Zeitzonen. Über Mitternacht und mehrtägige Einträge wird korrekt gerechnet. ICS: „schwebende“ Zeiten (kein `TZID`).
-2. **Kalender** zeigt Einträge am Starttag, mehrtägige Unterkünfte/Mietwagen zusätzlich am Check-out-/Rückgabetag; nicht an jedem Tag dazwischen. Keine Wochenansicht, keine Synchronisation mit Kalender-Apps (nur ICS-Export).
+2. **Kalender** zeigt Einträge am Starttag, mehrtägige Unterkünfte/Mietwagen zusätzlich am Check-out-/Rückgabetag; nicht an jedem Tag dazwischen (die Planung zeigt sie an jedem Tag). Unterkunft gibt keinen Punkt an den Tagen. Keine Wochenansicht, keine Synchronisation mit Kalender-Apps (nur ICS-Export).
 3. **Keine automatische Reisezeitberechnung** (laut Auftrag). Transferzeiten fließen nur ein, wenn sie als Eintrag oder Dauer erfasst sind.
 4. **Wetter:** Vorhersage bis 16 Tage im Voraus (Open-Meteo); liegt die Reise weiter in der Zukunft, werden die nächsten Tage gezeigt (mit Hinweis). Der Hinweis auf Wetteränderungen ist eine einfache Regel: Regenwahrscheinlichkeit ≥ 70 % an einem der nächsten 7 Tage bei Aktivität, Sehenswürdigkeit oder Ticket.
 5. **Wechselkurse** sind Referenzkurse (Europäische Zentralbank über frankfurter bzw. Reservedienst), keine Zahlungs- oder Kartenkurse. Anzeige mit „ca.“. Nicht alle Währungen sind abgedeckt; fehlt ein Kurs, wird das angezeigt und die EUR-Summe entfällt.
