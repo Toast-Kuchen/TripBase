@@ -4,7 +4,7 @@ import assert from'node:assert/strict';
 import{readFileSync,writeFileSync,mkdtempSync}from'node:fs';
 import{tmpdir}from'node:os';
 import{join}from'node:path';
-import{launch,addDays,today,fill,submit,goto,hash,dbAll,PDF,outbound,setOffline,settle,tripAct}from'./support.mjs';
+import{launch,addDays,today,fill,submit,goto,hash,dbAll,PDF,outbound,setOffline,settle,tripAct,newBooking}from'./support.mjs';
 import{unzip}from'../../zip.js';
 
 let env,page,base,T0,START,END,TRIP,tmp;
@@ -83,7 +83,7 @@ describe('Reiseplaner im Browser',()=>{
   await page.click('[data-pv=c]')});
 
  it('Buchung mit zwei Segmenten erzeugt Plan-Einträge',async()=>{
-  await tab('bookings');await page.click('[data-fab]');await page.click('#dlg2[open] .opt >> nth=0');   // Flug
+  await tab('bookings');await newBooking(page,'Flug');
   await page.waitForSelector('#dlg[open] .seg');
   await fill(page,{title:'Hinflug',provider:'Thai Airways',ref:'ABC123',price:820,cur:'eur',remind:'180'});
   await page.fill('#dlg [name=sf]','FRA');await page.fill('#dlg [name=sto]','DOH');await page.fill('#dlg [name=sd]',START);await page.fill('#dlg [name=sz]','13:10');await page.fill('#dlg [name=se]',START);await page.fill('#dlg [name=sy]','20:40');
@@ -96,7 +96,7 @@ describe('Reiseplaner im Browser',()=>{
   const items=(await dbAll(page,'items')).filter(i=>i.bookingId===bk[0].id);
   assert.equal(items.length,2,'je Segment ein Plan-Eintrag');ok(items.every(i=>i.auto&&i.remind==='180'),'Erinnerung wird übernommen');
   // Unterkunft in THB
-  await page.click('[data-fab]');await page.click('#dlg2[open] .opt >> nth=6');
+  await newBooking(page,'Unterkunft');
   await page.waitForSelector('#dlg[open] [name=title]');
   await fill(page,{title:'Riverside Hotel',date:addDays(START,1),time:'14:00',endDate:addDays(START,4),end:'11:00',price:36000,cur:'THB'});await submit(page);
   await tab('items');ok((await txt()).includes('Riverside Hotel'));ok((await txt()).includes('FRA'));

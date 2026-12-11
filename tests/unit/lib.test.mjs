@@ -133,3 +133,24 @@ test('ICS: gültige Struktur, Escaping, Faltung, Erinnerungen als VALARM',()=>{
   assert.equal((ics.match(/BEGIN:VEVENT/g)||[]).length,(ics.match(/END:VEVENT/g)||[]).length);
   assert.ok(!ics.includes('Idee'),'Einträge ohne Datum werden nicht exportiert');
 });
+
+test('Buchungsgruppen: fünf Gruppen decken alle gespeicherten Arten genau einmal ab',()=>{
+  assert.equal(L.BOOK_GROUPS.length,5);
+  const arts=L.BOOK_GROUPS.flatMap(g=>g.t.map(x=>x[0]));
+  assert.deepEqual([...arts].sort(),['Aktivität','Bus','Eintrittskarte','Fähre','Flug','Mietwagen','Restaurantreservierung','Sonstige Buchung','Transfer','Unterkunft','Zug'].sort());
+  assert.equal(new Set(arts).size,arts.length);
+  assert.deepEqual(L.BOOK_GROUPS.filter(g=>g.seg).flatMap(g=>g.t.map(x=>x[0])).sort(),['Bus','Fähre','Flug','Transfer','Zug'].sort(),'Teilstrecken-Arten wie db.SEG');
+  assert.equal(L.bookGroup('Fähre').g,'Bahn, Bus, Fähre');assert.equal(L.bookGroup('Eintrittskarte').g,'Restaurant, Aktivität, Sonstiges');
+  assert.equal(L.bookGroup('gibt-es-nicht').g,'Unterkunft','Unbekanntes fällt auf Unterkunft zurück');
+});
+test('carryBooking nimmt Eingaben mit: Datum ↔ erstes Segment, Ortsfeld nur wo es existiert',()=>{
+  const a=L.carryBooking({type:'Unterkunft',title:'X',provider:'P',date:'2027-02-04',time:'14:00',endDate:'2027-02-08',end:'11:00',placeId:'p1'},'Flug');
+  assert.equal(a.type,'Flug');assert.deepEqual(a.segs,[{date:'2027-02-04',time:'14:00'}]);
+  for(const k of['date','time','endDate','end','placeId'])assert.ok(!(k in a),k+' entfällt');
+  assert.equal(a.title,'X');assert.equal(a.provider,'P');
+  const b=L.carryBooking({type:'Zug',title:'T',segs:[{from:'A',to:'B',date:'2027-03-01',time:'08:00'},{from:'B',to:'A',date:'2027-03-05'}]},'Sonstige Buchung');
+  assert.equal(b.date,'2027-03-01');assert.equal(b.time,'08:00');assert.deepEqual(b.segs,[]);assert.equal(b.endDate,'');
+  const c=L.carryBooking({type:'Unterkunft',placeId:'p1',date:'2027-02-04'},'Mietwagen');assert.ok(!('placeId' in c),'Mietwagen hat kein Ortsfeld');
+  const d=L.carryBooking({type:'Aktivität',placeId:'p1',date:'2027-02-04'},'Unterkunft');assert.equal(d.placeId,'p1');assert.equal(d.date,'2027-02-04');
+  const e=L.carryBooking({type:'Flug',title:'F',segs:[]},'Unterkunft');assert.equal(e.date,'');assert.deepEqual(e.segs,[]);
+});
