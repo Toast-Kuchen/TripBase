@@ -1,7 +1,7 @@
 // Dokument lesen (PDF, Foto oder Scan) → Text. PDFs mit Text werden direkt gelesen (pdf.js), Fotos, Scans und PDFs ohne Text laufen durch die Texterkennung (ocr.js).
 // Alles auf dem Gerät; nichts wird an einen Dienst gesendet.
 import{$,esc}from './ui.js';
-import{layoutText}from './invoice.js';
+import{docText}from './invoice.js';
 import{loadBitmap,readImage,ABORT}from './ocr.js';
 import{cropSheet}from './crop.js';
 
@@ -19,7 +19,7 @@ export const pdfText=(file,maxPages=6)=>withPdf(file,async doc=>{
  for(let n=1;n<=Math.min(doc.numPages,maxPages);n++){
   const tc=await(await doc.getPage(n)).getTextContent();
   pages.push(tc.items.filter(i=>typeof i.str==='string').map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],w:i.width,h:i.height||Math.hypot(i.transform[2],i.transform[3])})))}
- return layoutText(pages)});
+ return docText(pages)});
 
 /** Seiten eines Bild-PDFs (Scan) mit pdf.js als Leinwand zeichnen und je Seite die Texterkennung laufen lassen. */
 const pdfOcr=(file,job,maxPages=4)=>withPdf(file,async doc=>{

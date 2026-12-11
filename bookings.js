@@ -1,7 +1,7 @@
 // Buchungen mit Segmenten. Jede Buchung erzeugt ihre Plan-Einträge automatisch (auto:1).
 import*as D from './db.js';
 import*as L from './lib.js';
-import{esc,fd,rows,S,cost,form,card,fab,placeOpts,route,toast,httpUrl,ic,bdg,sum}from './ui.js';
+import{esc,fd,rows,S,cost,form,card,fab,placeOpts,route,toast,httpUrl,ic,bdg,sum,memFile}from './ui.js';
 import{badgeIc}from './icons.js';
 import{refreshRates}from './extras.js';
 import{backfill}from './places.js';
@@ -99,7 +99,8 @@ async function saveDoc(t,x,r,kind,o,pls,bks){
  *  Muss synchron aus einem Tippen heraus aufgerufen werden (Dateiauswahl). Nichts verlässt das Gerät; nur der Name samt Adresse einer Unterkunft wird später für die Position gesucht. */
 export function importDoc(t,after=route){
  const f=document.createElement('input');f.type='file';f.accept='application/pdf,image/*';
- f.onchange=async()=>{const x=f.files[0];if(!x)return;
+ f.onchange=async()=>{if(!f.files[0])return;
+  let x;try{x=await memFile(f.files[0])}catch(e){toast('Die Datei lässt sich nicht lesen: '+(e?.message||e));return}
   const r=await readDoc(x);if(!r)return;
   const year=+(t.start||'').slice(0,4)||0,[pls,bks]=await Promise.all([rows('places',t.id),rows('bookings',t.id)]);
   let kind=null;

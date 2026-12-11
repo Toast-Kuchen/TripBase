@@ -207,3 +207,54 @@ test('Texterkennung: Leerzeile zwischen Straße und Ort stört die Adresse nicht
   const r = V.parseInvoice('Hotel Seeblick Beispiel\n\nMusterstrasse 12\n\n12345 Beispielstadt\nRechnung Nr. RE-2027-0815\nAnreise: 04.02.2027\nAbreise: 08.02.2027\nGesamtbetrag: 482,50 EUR');
   assert.equal(r.address, 'Musterstrasse 12, 12345 Beispielstadt'); assert.equal(r.name, 'Hotel Seeblick Beispiel'); assert.equal(r.price, 482.5);
 });
+
+// ---- Spaltenlayout wie bei Buchungsportalen: ANREISE/ABREISE mit Tag, Monat, Wochentag und Uhrzeit untereinander (erfundene Angaben)
+const booking = () => {
+  // Wörter mit Position (y nach oben, wie im PDF); die Köpfe sind kleiner als die Zahlen darunter, ein Monat ist verlesen („JuLr“)
+  const w = (str, x, y, wd = str.length * 7, h = 10) => ({ str, x, y, w: wd, h });
+  return [
+    w('Booking.com:', 20, 980), w('Bestätigung', 100, 980), w('Buchungsbestätigung', 560, 940, 150, 14),
+    w('BUCHUNGSNUMMER:', 560, 920), w('2042.746.628', 680, 920, 80),
+    w('ANREISE', 520, 850, 40, 7), w('ABREISE', 660, 850, 40, 7), w('NÄCHTE', 800, 850, 40, 7),
+    w('VA', 60, 826, 14), w('Hotel', 190, 826, 35, 18), w('Hornung', 230, 826, 70, 18),
+    w('14', 525, 826, 36, 24), w('25', 660, 826, 36, 24), w('2', 780, 826, 14, 24), w('11', 810, 826, 28, 24),
+    w('Adresse:', 190, 800), w('Mornewegstr.', 250, 800, 80), w('43,', 335, 800, 20), w('64293', 360, 800, 40),
+    w('JULI', 530, 799, 30, 9), w('JuLr', 668, 799, 30, 9),
+    w('Darmstadt,', 190, 786, 70), w('Deutschland', 265, 786, 70), w('Samstag', 520, 779, 55, 10), w('Mittwoch', 655, 779, 55, 10),
+    w('Telefon:', 190, 770), w('+49', 240, 770, 25), w('6151', 270, 770, 28), w('9266', 302, 770, 28),
+    w('15:00', 515, 750, 32, 9), w('-', 552, 750, 5, 9), w('22:00', 563, 750, 32, 9), w('06:00', 653, 750, 32, 9), w('-', 692, 750, 5, 9), w('11:00', 702, 750, 32, 9),
+    w('PREIS', 20, 700), w('2', 20, 680, 7), w('Zimmer', 30, 680, 45), w('€', 780, 680, 8), w('1411,21', 790, 680, 45),
+    w('Preis', 20, 650, 50, 20), w('€', 770, 650, 12, 20), w('1.510', 785, 650, 60, 20),
+    w('Wann', 20, 600), w('Sie', 55, 600, 20), w('zahlen', 80, 600, 40), w('müssen.', 125, 600, 45),
+    w('Zimmer', 20, 560, 45), w('€', 780, 560, 8), w('755', 790, 560, 25)];
+};
+
+test('colLines: Anreise und Abreise aus Spalten mit Tag, Monat, Wochentag, Uhrzeit (Abreise: Ende des Zeitraums)', () => {
+  assert.equal(V.colLines([booking()]), 'Anreise: 14 Jul 15:00\nAbreise: 25 Jul 11:00');
+  assert.equal(V.colLines([[{ str: 'Hallo', x: 1, y: 1, w: 30, h: 10 }]]), '', 'ohne Spaltenkopf nichts');
+});
+
+test('Spaltenlayout: Name, Adresse über zwei Zeilen, Daten mit Reisejahr, Preis aus „Preis € 1.510“', () => {
+  const t = V.docText([booking()]), o = V.parseInvoice(t, { year: 2027 });
+  assert.equal(o.name, 'Hotel Hornung', 'die Zelle mit „Hotel“, nicht das Rauschen links davon');
+  assert.equal(o.address, 'Mornewegstr. 43, 64293 Darmstadt');
+  assert.equal(o.phone, '+49 6151 9266'); assert.equal(o.ref, '2042.746.628');
+  assert.deepEqual([o.inDate, o.inTime, o.outDate, o.outTime], ['2027-07-14', '15:00', '2027-07-25', '11:00']);
+  assert.deepEqual([o.price, o.cur], [1510, 'EUR'], 'weder ein Satz aus dem Kleingedruckten noch ein Zimmerpreis');
+  assert.deepEqual(o.missing, []);
+});
+
+test('findDates mit Jahr: „14 Juli“ und „14.07.“ ohne Jahr, nur wenn ein Jahr bekannt ist', () => {
+  assert.deepEqual(V.findDates('Anreise: 14 Juli', 2027).map(x => x.d), ['2027-07-14']);
+  assert.deepEqual(V.findDates('Anreise: 14.07.', 2027).map(x => x.d), ['2027-07-14']);
+  assert.deepEqual(V.findDates('Anreise: 14 Juli'), [], 'ohne Jahr bleibt es ohne Datum');
+  assert.deepEqual(V.findDates('Anreise: 14 Juli 2026', 2027).map(x => x.d), ['2026-07-14'], 'ein genanntes Jahr gilt');
+  const o = V.parseInvoice('Hotel Test\nAnreise: 29 Dez\nAbreise: 3 Jan', { year: 2027 });
+  assert.deepEqual([o.inDate, o.outDate], ['2027-12-29', '2028-01-03'], 'Jahreswechsel');
+});
+
+test('total: Sätze mit „Sie zahlen“ sind kein Gesamtbetrag; „Preis“ gilt nur ohne bessere Angabe', () => {
+  assert.equal(V.total('Wie und wann Sie zahlen müssen.\nZimmer\t€ 755\nPreis\t€ 1.510').price, 1510);
+  assert.equal(V.total('Preis pro Nacht\t€ 89,00\nGesamtbetrag\t€ 356,00').price, 356);
+  assert.equal(V.total('Preis pro Nacht\t89,00 EUR').price, 89, 'ohne besseres: größter Betrag mit Währung');
+});

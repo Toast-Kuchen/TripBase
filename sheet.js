@@ -1,7 +1,7 @@
 // Detailblätter (Ort, Plan-Eintrag, Buchung, Aufgabe, Station, Dokument, Info), Bearbeiten und Löschen.
 import*as D from './db.js';
 import*as L from './lib.js';
-import{$,esc,httpUrl,fd,rows,S,cost,toast,form,card,closeThen,route,optList,ic}from './ui.js';
+import{$,esc,httpUrl,fd,rows,S,cost,toast,form,card,closeThen,route,optList,ic,memFile}from './ui.js';
 import{typeIc}from './icons.js';
 import{geocode,photoUrl,ownPhotoInput}from './places.js';
 import{itemForm}from './plan.js';
@@ -59,7 +59,8 @@ async function edit(kind,r,t){
 /** Dokument zu Reise/Buchung/Segment hinzufügen. Muss synchron aus einem Tippen heraus aufgerufen werden (Dateiauswahl). */
 export function attachDoc(t,bookingId='',segId='',after=route){
  const f=document.createElement('input');f.type='file';f.accept='application/pdf,image/*';
- f.onchange=async()=>{const x=f.files[0];if(!x)return;
+ f.onchange=async()=>{if(!f.files[0])return;
+  let x;try{x=await memFile(f.files[0])}catch(e){toast('Die Datei lässt sich nicht lesen: '+(e?.message||e));return}
   const bks=await rows('bookings',t.id),bk=bks.find(b=>b.id===bookingId);
   const o=await form('Dokument hinzufügen',[{k:'name',l:'Name',r:1},{k:'bookingId',l:'Zu Buchung (optional)',t:'select',o:[['','— nur zur Reise —'],...bks.map(b=>[b.id,b.title])]},
    ...(bk?.segs?.length?[{k:'segId',l:'Zu Segment (optional)',t:'select',o:[['','— ganze Buchung —'],...bk.segs.map(s=>[s.id,`${s.from||'?'} → ${s.to||'?'} ${fd(s.date)}`])]}]:[])],

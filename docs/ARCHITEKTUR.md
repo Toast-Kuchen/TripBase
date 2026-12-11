@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.3.0, Datenschema 3.
+Stand: Version 6.3.1, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -40,7 +40,7 @@ Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die 
 | `app.js` | Router, Startseite, Kalender, Start (`boot`) |
 | `tabs.js` | Reiseansicht mit allen Reitern |
 | `plan.js`, `bookings.js` | Reiseplan (kompakt/Timeline) und Buchungen mit Segmenten; Buchungen erzeugen verknüpfte Plan-Einträge. `bookings.js` enthält auch den Ablauf „Dokument einlesen“ (Prüfdialoge je Art, Speichern) |
-| `invoice.js` | Rein (kein DOM, kein IndexedDB, läuft in Node): setzt PDF-Textteile zu Zeilen zusammen und erkennt aus dem Rechnungstext Name, Adresse, Check-in/-out mit Uhrzeit, Gesamtbetrag mit Währung, Nummer, Zahlstatus, Telefon und Website der Unterkunft |
+| `invoice.js` | Rein (kein DOM, kein IndexedDB, läuft in Node): setzt Textteile mit Position (PDF-Textebene oder Wortkästen der Texterkennung) zu Zeilen zusammen (`layoutText`, Spalten durch Tabulator getrennt), liest Spaltenblöcke „ANREISE/ABREISE mit Tag, Monat, Wochentag und Uhrzeit untereinander“ (`colLines`; `docText` = beides) und erkennt aus dem Rechnungstext Name, Adresse, Check-in/-out mit Uhrzeit, Gesamtbetrag mit Währung, Nummer, Zahlstatus, Telefon und Website der Unterkunft |
 | `docparse.js` | Rein (läuft in Node): `classify` rät die Art (Unterkunft, Flug, Zug, Mietwagen, Ticket, sonstig) aus gewichteten Stichwörtern, `parseFlight`/`parseTrain`/`parseRental`/`parseTicket`/`parseOther` lesen die Felder, `parseDocument` wählt; Unterkünfte gehen an `parseInvoice`. Datumsangaben ohne Jahr nutzen das Jahr der Reise |
 | `imgprep.js` | Rein (läuft in Node): Graustufen, Verkleinern, Kontrast strecken, Hintergrund ausgleichen, Schärfen, Otsu-Schwelle, Tintenmaske, Schräglage (Projektionsprofil), Zeilenverhältnis (quer erkannt), Schärfemaß, Textrahmen, Rahmenrechnung des Zuschneideblatts |
 | `ocr.js`, `crop.js`, `readdoc.js` | Browserteil: `ocr.js` lädt Bilder (EXIF-Ausrichtung), rendert gedreht/zugeschnitten/begradigt und ruft Tesseract auf (ein Worker je Lesevorgang, am Ende beendet); `crop.js` ist das Zuschneideblatt; `readdoc.js` entscheidet je Datei: PDF mit Text → direkt, Scan-PDF → Seiten rendern und lesen (bis 4 Seiten), Foto → Zuschneiden → Lesen. Fortschritt mit „Abbrechen“ |
@@ -108,10 +108,10 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 
 ## Ablauf „Dokument einlesen“ (seit 6.3.0; Vorgänger „Rechnung einlesen“ seit 6.1.0)
 
-1. Buchungen oder Dokumente → Knopf „Dokument einlesen“ (`data-inv`). Die Dateiauswahl startet direkt aus dem Tippen (Safari verlangt das). Erlaubt sind PDF und Bilder.
+1. Buchungen oder Dokumente → Knopf „Dokument einlesen“ (`data-inv`). Die Dateiauswahl startet direkt aus dem Tippen (Safari verlangt das). Erlaubt sind PDF und Bilder. Die gewählte Datei wird sofort mit `memFile` in den Arbeitsspeicher kopiert (Safari verliert sonst manchmal den Bezug zur Datei, und das Speichern in IndexedDB schlägt fehl); lässt sie sich nicht lesen, erscheint ein Hinweis.
 2. `readDoc` (`readdoc.js`): Ein **PDF mit Textebene** (mindestens 20 Zeichen) wird mit pdf.js gelesen; `layoutText` (`invoice.js`) macht aus den Textteilen Zeilen. Ein **Scan-PDF** wird Seite für Seite (bis 4) zu einem Bild gerendert und per Texterkennung gelesen. Ein **Foto** läuft zuerst durch das Zuschneideblatt (`crop.js`: Rahmen ziehen, links/rechts drehen, „Automatisch“, „Ganzes Bild“) und danach durch `readImage` (`ocr.js`).
-3. `readImage`: Bild aufbereiten (Graustufen, Kontrast, Hintergrund ausgleichen), Ausrichtung prüfen (liegt die Seite quer, werden 90° und 270° auf kleiner Auflösung verglichen, ebenso 180° bei zu wenig lesbaren Wörtern), Schräglage ab 0,4° begradigen, Tesseract (deutsche Sprachdaten, nur lokal) lesen lassen. Ergebnis: Text, mittlere Sicherheit, Hinweise („kaum Text erkannt“, „unscharf“, „unsicher gelesen“).
-4. `parseDocument` rät die **Art** und liest die Felder. Es ist eine **Heuristik**, keine KI und keine Garantie.
+3. `readImage`: Bild aufbereiten (Graustufen, Kontrast, Hintergrund ausgleichen), Ausrichtung prüfen (liegt die Seite quer, werden 90° und 270° auf kleiner Auflösung verglichen, ebenso 180° bei zu wenig lesbaren Wörtern), Schräglage ab 0,4° begradigen, Tesseract (deutsche Sprachdaten, nur lokal) lesen lassen. Aus den Wortkästen (Position und Sicherheit je Wort) entsteht derselbe Zeilentext wie bei PDFs (`docText`): Spalten stehen mit Tabulator in einer Zeile, Wörter mit sehr geringer Sicherheit fallen aus dem Text, bleiben aber für die Spaltenblöcke erhalten. Ergebnis: Text, mittlere Sicherheit, Hinweise („kaum Text erkannt“, „unscharf“, „unsicher gelesen“).
+4. `parseDocument` rät die **Art** und liest die Felder (bei Unterkünften mit dem Jahr der Reise für Angaben ohne Jahr wie „14 Juli“; liegt das Ende vor dem Anfang, gilt es als Jahreswechsel). Es ist eine **Heuristik**, keine KI und keine Garantie.
 5. Der Prüfdialog gehört zur Art (Unterkunft, Flug/Zug mit Segmenten, Mietwagen, Eintrittskarte, sonstiges Dokument) und zeigt alle Felder vorbefüllt. Das Feld „Art des Dokuments“ wechselt die Art; dann wird der Text neu gelesen (`importDoc`). Rahmendaten ergänzt oder korrigiert der Nutzer hier. Liest sich nichts, bleiben die Felder leer, und die Datei wird trotzdem gespeichert.
 6. Beim Speichern entstehen **in einer Transaktion** (`db.putAll`, `saveDoc`): bei Unterkünften der Ort (ein vorhandener Ort mit gleichem Namen oder gleicher Adresse wird wiederverwendet), die Buchung, die automatischen Plan-Einträge (`mkItems`) und das Dokument; sonstige Dokumente legen nur das Dokument an. Das Dokument trägt `kind` (Rechnung, Buchungsbestätigung, Ticket …), `date` und `text` (erkannter Text, wird im Reiter Dokumente durchsucht). Eine schon vorhandene Buchung (gleiche Nummer, oder gleicher Name bzw. gleiche erste Segmentnummer am gleichen Tag) führt zu einer Rückfrage.
 7. Die Position eines neuen Ortes wird danach wie bei jedem Ort online nachgeholt (`backfill`). Dabei gehen nur Name und Adresse hinaus, nie Dokument, Preis oder Nummer.

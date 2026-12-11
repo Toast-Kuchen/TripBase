@@ -25,6 +25,25 @@ const shot=async(lines,{rot=0,tilt=0}={})=>{
  await g.close();return Buffer.from(b64,'base64')};
 const pdf=async html=>{const g=await env.browser.newPage();await g.setContent(`<meta charset="utf-8"><style>body{font:12pt Arial;margin:20mm}</style>${html}`);const b=await g.pdf({format:'A4'});await g.close();return b};
 
+
+/** Erfundene Buchungsbestätigung im Spaltenlayout eines Buchungsportals (Anreise/Abreise mit Tag, Monat, Wochentag, Uhrzeit untereinander), als Bild. */
+const MONTHS=['JANUAR','FEBRUAR','MÄRZ','APRIL','MAI','JUNI','JULI','AUGUST','SEPTEMBER','OKTOBER','NOVEMBER','DEZEMBER'];
+const portal=async(inD,outD)=>{
+ const g=await env.browser.newPage({viewport:{width:900,height:860}}),pa=d=>({d:+d.slice(8),m:MONTHS[+d.slice(5,7)-1]});
+ const col=(l,d,wd,t)=>`<div class="c"><small>${l}</small><b>${pa(d).d}</b><u>${pa(d).m}</u><i>${wd}</i><span>${t}</span></div>`;
+ await g.setContent(`<meta charset="utf-8"><style>body{margin:0;background:#fff;font:15px Arial,'Liberation Sans',sans-serif;color:#111}.w{width:880px;padding:10px}.r{display:flex;justify-content:space-between}
+  .box{border:2px solid #555;background:#f3f6f9;margin-top:14px;padding:12px;display:flex}.c{width:136px;text-align:center;border-left:1px solid #bbb;padding:0 4px}.c small{display:block;font-size:11px;color:#444}.c b{display:block;font-size:34px}.c u{text-decoration:none;font-size:12px;display:block}.c i{display:block;font-size:12px}.c span{display:block;font-size:12px;margin-top:6px}
+  .p{display:flex;justify-content:space-between;font-size:12px}.big{font-size:26px}</style><div class="w">
+  <div class="r"><div style="font-size:42px;font-weight:bold;color:#0b3a8c">Portal.com</div><div style="text-align:right"><div style="font-size:24px">Buchungsbestätigung</div><div style="font-size:12px">BUCHUNGSNUMMER: <b style="font-size:16px;color:#06c">1234.567.890</b></div><div style="font-size:12px">PIN-CODE: <b style="font-size:16px;color:#06c">4711</b></div></div></div>
+  <div class="box"><div style="width:115px;height:115px;background:linear-gradient(#789,#cde);margin-right:14px"></div>
+   <div style="width:330px"><div style="font-size:21px;font-weight:bold;margin-bottom:4px">Hotel Seeblick Beispiel</div><div><b>Adresse:</b> Musterweg 12, 12345<br>Beispielstadt, Deutschland</div><div style="margin-top:4px"><b>Telefon:</b> +49 30 1234567</div></div>
+   ${col('ANREISE',inD,'Samstag','15:00 - 22:00')}${col('ABREISE',outD,'Mittwoch','06:00 - 11:00')}<div class="c"><small>ZIMMER NÄCHTE</small><b>2 / 4</b></div></div>
+  <div style="margin:16px 0 4px;font-size:20px;font-weight:bold">PREIS</div><div class="p"><span>2 Zimmer</span><span>€ 1.176,00</span></div><div class="p"><span>7 % Mehrwertsteuer</span><span>€ 58,00</span></div>
+  <div class="r big" style="margin-top:4px"><span>Preis</span><span>€ 1.234</span></div><div style="font-size:12px">(für 4 Gäste)</div>
+  <p style="font-size:12px;margin:12px 0">Der angezeigte Endpreis ist der Betrag, den Sie an die Unterkunft zahlen müssen.<br>Sehen Sie sich unsere Fragen an, um zu erfahren, wie und wann Sie zahlen müssen.</p>
+  <div class="r big"><span style="font-size:20px">Zimmer mit Doppelbett</span><span>€ 640</span></div></div>`);
+ const b=await g.screenshot({type:'png'});await g.close();return b};
+
 /** Datei wählen (Knopf „Dokument einlesen“ in Buchungen). */
 const choose=async(name,buf,mime)=>{const[fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('[data-inv]')]);await fc.setFiles({name,mimeType:mime,buffer:buf})};
 /** Foto wählen, im Zuschneideblatt „Lesen“ tippen und auf den Prüfdialog warten. */
@@ -66,6 +85,17 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   await page.waitForTimeout(400);
   const out=outbound.map(o=>o.url+' '+o.body).join('\n');ok(!/482|RE-2027|Rechnung|IMG_0001|\.png|Gesamtbetrag/i.test(out),'gesendet wurde: '+out.slice(0,300));
   await setOffline(env.ctx,false)});
+
+ it('Buchungsbestätigung im Spaltenlayout eines Portals: Name, Adresse, Anreise/Abreise mit Uhrzeit und Preis stimmen',async()=>{
+  const inD=addDays(START,1),outD=addDays(START,5);
+  await tab('bookings');await photo('Portal.png',await portal(inD,outD));
+  assert.equal(await title(),'Rechnung prüfen');
+  assert.equal(await val('title'),'Hotel Seeblick Beispiel');ok((await val('address')).startsWith('Musterweg 12, 12345'),await val('address'));
+  ok((await val('address')).includes('Beispielstadt'),'Ort aus der zweiten Zeile: '+await val('address'));
+  assert.equal(await val('date'),inD);assert.equal(await val('time'),'15:00');assert.equal(await val('endDate'),outD);assert.equal(await val('end'),'11:00');
+  assert.equal(await val('price'),'1234','Preis aus „Preis € 1.234“, nicht Zimmerpreis oder Satz');assert.equal(await val('ref'),'1234.567.890');
+  ok((await txt('#dlg')).includes('Alles gefunden')||!(await txt('#dlg')).includes('nicht erkannt'),(await txt('#dlg')).slice(0,240));
+  await page.keyboard.press('Escape')});
 
  it('Flugbestätigung als PDF: Art Flug, zwei Flüge im Prüfdialog, Plan-Einträge',async()=>{
   const a=addDays(START,1),b=addDays(START,6);
@@ -138,6 +168,24 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   // Zuschneideblatt abbrechen
   await choose('x.png',await shot(['Irgendein Text hier']),'image/png');await page.waitForSelector('#dlg2[open] #crc');await page.click('#dlg2[open] [data-c=no]');
   await page.waitForTimeout(300);ok(!(await page.locator('#dlg[open]').count()),'kein Prüfdialog nach Abbruch');assert.equal((await docs()).length,d0)});
+
+ it('Datei nicht lesbar: Hinweis statt Absturz; Datenbankfehler nennt die echte Ursache und speichert nichts halb',async()=>{
+  await tab('bookings');
+  // 1) Datei lässt sich nicht in den Speicher lesen (Safari verliert manchmal den Bezug zur Datei)
+  await page.evaluate(()=>{window.__ab=Blob.prototype.arrayBuffer;Blob.prototype.arrayBuffer=()=>Promise.reject(new Error('NotReadableError-Test'))});
+  await choose('kaputt.png',await shot(['Text']),'image/png');await page.waitForSelector('#toast, .toast',{timeout:5000}).catch(()=>{});
+  await page.evaluate(()=>{Blob.prototype.arrayBuffer=window.__ab});
+  ok((await txt('body')).includes('lässt sich nicht lesen'),'Hinweis fehlt');ok(!(await page.locator('#dlg2[open], #dlg[open]').count()),'kein Dialog');
+  // 2) Fehler einer Datenbankanfrage (hier ein ConstraintError) erscheint mit Namen, die Buchung wird nicht halb angelegt
+  const old=(await docs())[0];ok(old,'es gibt schon ein Dokument');
+  const f=await pdf(`<p>Flug LH 88<br>Abflug: Berlin (BER) ${de(addDays(START,2))} 06:00<br>Ankunft: Wien (VIE) ${de(addDays(START,2))} 07:30</p><p>Buchungscode: ZZZ999</p>`);
+  const b0=(await dbAll(page,'bookings')).length;
+  await file('Flug88.pdf',f);
+  await page.evaluate(id=>{window.__put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(v){return this.name==='docs'?this.add({...v,id}):window.__put.call(this,v)}},old.id);
+  await submit(page);await page.waitForSelector('#err',{timeout:5000});
+  await page.evaluate(()=>{IDBObjectStore.prototype.put=window.__put});
+  const m=await txt('#err');ok(/ConstraintError/.test(m),m);ok(/Speichern fehlgeschlagen/.test(m),m);
+  assert.equal((await dbAll(page,'bookings')).length,b0,'ganz oder gar nicht');await page.click('#err button');env.errors.length=0});
 
  it('Leeres Foto: Hinweis statt Absturz, von Hand weiter',async()=>{
   const g=await env.browser.newPage();const blank=Buffer.from(await g.evaluate(()=>{const c=document.createElement('canvas');c.width=600;c.height=800;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,600,800);return c.toDataURL('image/png').split(',')[1]}),'base64');await g.close();

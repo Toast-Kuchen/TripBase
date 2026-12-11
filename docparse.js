@@ -142,5 +142,5 @@ export const keepText=raw=>norm(raw).replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\
 /** Dokumenttext lesen: Art erkennen (oder vorgegeben) und die passenden Felder vorschlagen. ctx: {year, kind}. */
 export function parseDocument(raw,ctx={}){
  const c=classify(raw),kind=ctx.kind||c.kind,P={flug:parseFlight,zug:parseTrain,mietwagen:parseRental,ticket:parseTicket,sonstig:parseOther};
- if(kind==='unterkunft')return{kind,type:'Unterkunft',...parseInvoice(raw),scores:c.scores};
+ if(kind==='unterkunft')return{kind,type:'Unterkunft',...parseInvoice(raw,{year:ctx.year||yearOf(norm(raw))}),scores:c.scores};
  return{...P[kind](raw,ctx),scores:c.scores}}
