@@ -81,7 +81,13 @@ describe('Funktionen auf Beispieldaten',()=>{
   await goto(page,base,`/cal/${Y}-02`);await settle(page);
   const c=await txt();ok(c.includes('Start:')&&c.includes('Ende:')&&c.includes('Wat Arun')&&c.includes('Check-out'),c.slice(0,300));
   ok(await page.locator('.cal .tr').count()>=15,'Reisetage hervorgehoben');
-  await page.click('a.card:has-text("Wat Arun")');
+  ok(await page.locator('.cal .se').count()===2,'Start und Ende kräftig');
+  ok(await page.locator('.cal .dc[data-dot]').count()>=3,'Tage mit Terminen haben einen Punkt');
+  ok(await page.locator(`.cal .dc[data-d="${Y}-02-04"][data-dot]`).count()===0,'Unterkunft allein gibt keinen Punkt');
+  await page.click(`.cal .dc[data-d="${Y}-02-04"]`);
+  ok((await txt('#cl')).includes('Check-in')&&!(await txt('#cl')).includes('Wat Arun'),'Tag antippen zeigt nur dessen Termine');
+  await page.click('#cx');ok((await txt('#cl')).includes('Wat Arun'),'Auswahl aufheben zeigt wieder den Monat');
+  await page.click('a.ce:has-text("Wat Arun")');
   await page.waitForSelector('#dlg[open]');ok((await txt('#dlg')).includes('Wat Arun'));
   ok(page.url().includes(`#/trip/${TRIP}/ov`)&&!page.url().includes('open='),'Link-Parameter wird entfernt: '+page.url());
   await page.keyboard.press('Escape');

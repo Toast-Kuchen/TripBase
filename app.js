@@ -31,20 +31,34 @@ async function home(){
 // ---------------------------------------------------------------- Kalender
 async function cal(ym){
  if(!/^\d{4}-\d{2}$/.test(ym||''))ym=L.todayStr().slice(0,7);
- const[y,m]=ym.split('-').map(Number),[ts,it,tk,pl]=await Promise.all(['trips','items','tasks','places'].map(D.all)),pd=L.p2,f=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(f.getDay()+6)%7,E=[];
+ const[y,m]=ym.split('-').map(Number),[ts,it,tk,pl]=await Promise.all(['trips','items','tasks','places'].map(D.all)),pd=L.p2,f=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(f.getDay()+6)%7,E=[],today=L.todayStr();
  const tn=Object.fromEntries(ts.map(t=>[t.id,t.name]));
- ts.forEach(t=>E.push({d:t.start,x:'Start: '+t.name,t:t.id},{d:t.end,x:'Ende: '+t.name,t:t.id}));
- it.filter(i=>i.date).forEach(i=>{E.push({d:i.date,x:(i.time||'')+' '+i.title,t:i.tripId,o:'item:'+i.id});
-  if(i.endDate&&i.endDate>i.date&&['Unterkunft','Mietwagen'].includes(i.type))E.push({d:i.endDate,x:(i.type==='Unterkunft'?'Check-out ':'Rückgabe ')+(i.end||'')+' '+i.title,t:i.tripId,o:'item:'+i.id})});
- tk.filter(k=>k.due&&!k.done).forEach(k=>E.push({d:k.due,x:'Aufgabe: '+k.title,t:k.tripId,o:'task:'+k.id}));
- const f2=d=>d.getFullYear()+'-'+pd(d.getMonth()+1),pv=new Date(y,m-2,1),nx=new Date(y,m,1);let cells='';
- for(let i=0;i<off;i++)cells+='<div></div>';
- for(let d=1;d<=n;d++){const day=`${y}-${pd(m)}-${pd(d)}`,c=ts.filter(t=>t.start<=day&&t.end>=day).length;cells+=`<div class="${c?'tr':''} ${c>1?'ov2':''} ${E.some(e=>e.d===day)?'ev':''}">${d}</div>`}
- const list=E.filter(e=>e.d.startsWith(y+'-'+pd(m))).sort((a,b)=>(a.d+a.x).localeCompare(b.d+b.x));
- $('#app').innerHTML=`<div class="row"><a href="#/cal/${f2(pv)}" aria-label="Vormonat">‹</a><h1>${f.toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</h1><a href="#/cal/${f2(nx)}" aria-label="Folgemonat">›</a></div>`
-  +`<div class="cal">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="h">${x}</div>`).join('')}${cells}</div><div class="mut">Farbig: Reisetage · Orange Rahmen: sich überschneidende Reisen</div><h2>Termine</h2>`
-  +(list.map(e=>`<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/trip/${e.t}/ov${e.o?'?open='+encodeURIComponent(e.o):''}">${fd(e.d)} – ${esc(e.x)}<div class="mut">${esc(tn[e.t]||'')}</div></a>`).join('')||'<p class="mut">Keine Termine in diesem Monat.</p>')
+ // Termine: d Datum, z Uhrzeit, x Text, t Reise, o Öffnen, k Art (s Start, e Ende, i Eintrag, a Aufgabe), u Unterkunft (ergibt keinen Punkt im Kalender)
+ ts.forEach(t=>E.push({d:t.start,z:'',x:'Start: '+t.name,t:t.id,k:'s'},{d:t.end,z:'',x:'Ende: '+t.name,t:t.id,k:'e'}));
+ it.filter(i=>i.date).forEach(i=>{const u=i.type==='Unterkunft',mt=i.endDate&&i.endDate>i.date;
+  E.push({d:i.date,z:i.time||'',x:(u&&mt?'Check-in: ':'')+i.title,t:i.tripId,o:'item:'+i.id,k:'i',u});
+  if(mt&&['Unterkunft','Mietwagen'].includes(i.type))E.push({d:i.endDate,z:i.end||'',x:(u?'Check-out: ':'Rückgabe: ')+i.title,t:i.tripId,o:'item:'+i.id,k:'i',u})});
+ tk.filter(k=>k.due&&!k.done).forEach(k=>E.push({d:k.due,z:'',x:'Aufgabe: '+k.title,t:k.tripId,o:'task:'+k.id,k:'a'}));
+ const f2=d=>d.getFullYear()+'-'+pd(d.getMonth()+1),pv=new Date(y,m-2,1),nx=new Date(y,m,1),mn=f.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+ const dots=new Set(E.filter(e=>!e.u&&(e.k==='i'||e.k==='a')).map(e=>e.d)),se=new Set(ts.flatMap(t=>[t.start,t.end]));
+ let cells='';for(let i=0;i<off;i++)cells+='<i></i>';
+ for(let d=1;d<=n;d++){const day=`${y}-${pd(m)}-${pd(d)}`,c=ts.filter(t=>t.start<=day&&t.end>=day).length;
+  cells+=`<button class="dc${c?' tr':''}${se.has(day)?' se':''}${c>1?' ov2':''}${day===today?' td':''}" data-d="${day}"${dots.has(day)?' data-dot="1"':''} aria-pressed="false" aria-label="${d}. ${f.toLocaleDateString('de-DE',{month:'long'})}${dots.has(day)?', Termine':''}">${d}</button>`}
+ const key=e=>e.d+(e.k==='s'?'0':e.k==='e'?'9':'5')+(e.z||'00:00')+e.x,list=E.filter(e=>e.d.startsWith(ym)).sort((a,b)=>key(a)<key(b)?-1:key(a)>key(b)?1:0),multi=new Set(list.map(e=>e.t)).size>1;
+ const row=e=>`<a class="ce${e.k==='s'||e.k==='e'?' se':''}" href="#/trip/${e.t}/ov${e.o?'?open='+encodeURIComponent(e.o):''}"><span class="cz">${esc(e.z)}</span><span class="cx">${esc(e.x)}${multi&&e.k!=='s'&&e.k!=='e'?`<span class="mut"> · ${esc(tn[e.t]||'')}</span>`:''}</span></a>`;
+ const wd=d=>new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short'}).replace('.','');
+ const grouped=()=>{const M=new Map();for(const e of list){if(!M.has(e.d))M.set(e.d,[]);M.get(e.d).push(e)}
+  return[...M].map(([d,r])=>`<div class="cdg"><div class="cdd"><b>${+d.slice(8)}</b><span>${wd(d)}</span></div><div class="cde">${r.map(row).join('')}</div></div>`).join('')||'<p class="mut">Keine Termine in diesem Monat.</p>'};
+ $('#app').innerHTML=`<div class="row calh"><a class="btn ib" href="#/cal/${f2(pv)}" aria-label="Vormonat">${ic('left',24)}</a><h1>${mn}</h1><a class="btn ib" href="#/cal/${f2(nx)}" aria-label="Folgemonat">${ic('right',24)}</a></div>`
+  +`<div class="cal">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<span class="h">${x}</span>`).join('')}${cells}</div><div class="mut cleg">Kräftig: Start und Ende · hell: Reisetage · Punkt: Termine · Orange Rahmen: Reisen überschneiden sich. Tag antippen zeigt nur dessen Termine.</div><div id="cl"></div>`
   +(ts.length?'<button id="ics">Alle Reisen als Kalenderdatei (ICS)</button>':'');
+ let sel='';
+ const draw=()=>{const r=list.filter(e=>e.d===sel);
+  $('#cl').innerHTML=sel?`<h2 class="th2"><span>Termine · ${esc(new Date(sel+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}))}</span><button class="ib sm" id="cx" aria-label="Auswahl aufheben">${ic('x',18)}</button></h2>`+(r.map(row).join('')||'<p class="mut">An diesem Tag ist nichts eingetragen.</p>'):'<h2>Termine</h2>'+grouped();
+  $('#app').querySelectorAll('.dc').forEach(b=>{const on=b.dataset.d===sel;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on)});
+  const x=$('#cx');if(x)x.onclick=()=>{sel='';draw()}};
+ $('#app').querySelectorAll('.dc').forEach(b=>b.onclick=()=>{sel=sel===b.dataset.d?'':b.dataset.d;draw()});
+ draw();
  const b=$('#ics');if(b)b.onclick=()=>saveFile(new Blob([L.buildIcs({trips:ts,items:it.map(i=>({...i,place:pl.find(p=>p.id===i.placeId)?.title||i.place})),tasks:tk,name:'Reiseplaner'})],{type:'text/calendar'}),'reiseplaner.ics')}
 
 // ---------------------------------------------------------------- Router
