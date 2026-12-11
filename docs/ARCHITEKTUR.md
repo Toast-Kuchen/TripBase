@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.1.0, Datenschema 3.
+Stand: Version 6.2.0, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -19,7 +19,8 @@ Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die 
 ┌──────────────────────────────────────────────────────────────┐
 │ Oberfläche   app.js · tabs.js · plan.js · bookings.js ·      │
 │              places.js · map.js · sheet.js · settings.js ·   │
-│              share.js · reminders.js · extras.js · ui.js     │
+│              share.js · reminders.js · extras.js · ui.js ·   │
+│              icons.js                                        │
 ├──────────────────────────────────────────────────────────────┤
 │ Fachlogik    lib.js   (rein, ohne DOM und ohne IndexedDB)    │
 │              backup.js · zip.js (rein, nutzen nur Web-Crypto)│
@@ -46,7 +47,8 @@ Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die 
 | `share.js` | Reise als PDF oder ZIP teilen; Auswahl der Inhalte |
 | `reminders.js` | Fällige/anstehende Erinnerungen, Timer und Mitteilungen solange die App läuft |
 | `extras.js` | Wetter (Open-Meteo), Wechselkurse, PDF-Erzeugung |
-| `ui.js` | Formular-Dialog, Meldungen (Toast, Fehlerleiste), Router-Aufruf |
+| `ui.js` | Formular-Dialog, Auswahl `pick`, Menü `menu`, Listenkarte `card`, Status-Schild `bdg`, Summenzeile `sum`, Meldungen (Toast, Fehlerleiste), Router-Aufruf |
+| `icons.js` | Eigener Icon-Satz (Linien-Icons im 24er Raster als Inline-SVG, Farbe über `currentColor`), Zuordnung Buchungs-/Plan-/Orts-/Info-Art → Icon. Rein, ohne Abhängigkeit; unbekannte Namen zeigen ein Etikett-Icon |
 
 ## Navigation
 
@@ -109,3 +111,12 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 4. Der Prüfdialog zeigt alle Felder vorbefüllt und nennt, was nicht erkannt wurde. Rahmendaten (Check-in/-out, Name, Preis …) werden hier vom Nutzer ergänzt oder korrigiert. Liest sich das PDF nicht (Scan, defekte Datei), bleiben die Felder leer, und das PDF wird trotzdem gespeichert.
 5. Beim Speichern entstehen **in einer Transaktion** (`db.putAll`): der Ort (Art „Unterkunft“; ein vorhandener Ort mit gleichem Namen oder gleicher Adresse wird wiederverwendet), die Buchung (Art „Unterkunft“, mit `placeId`), die automatischen Plan-Einträge (`mkItems`) und das Dokument. Eine schon vorhandene Buchung (gleiche Nummer oder gleicher Name am gleichen Check-in) führt zu einer Rückfrage.
 6. Die Position des Ortes wird danach wie bei jedem Ort online nachgeholt (`backfill`). Dabei gehen nur Name und Adresse hinaus, nie Rechnung, Preis oder Nummer.
+
+## Oberfläche: Icons, Zähler, Kacheln, Menüs (seit 6.2.0)
+
+- **Icons** kommen nur aus `icons.js` (`ic(name,größe)`, `typeIc(art)`, `badgeIc(art)`). Kein Icon-Font, keine Bibliothek, kein CDN; die Datei steht in der Precache-Liste. Emoji bleiben nur in Fließtext und Meldungen.
+- **Reiter** (`TB`, `MORE` in `tabs.js`) tragen Icon und Zähler. `badges()` zählt nach jedem Zeichnen Orte, Buchungen, Dokumente, Infos und offene Aufgaben („Mehr“, farblich hervorgehoben); leere Zähler bleiben unsichtbar. Die Zähler lesen nur lokale Daten.
+- **Übersicht**: vier Kacheln (Buchungen, Kosten, Aufgaben, Dokumente) mit Kurzfassung statt nur einer Zahl; jede Kachel öffnet den passenden Reiter. „Als Nächstes“ und „Noch offen“ zeigen Typ-Icons. Die Kosten-Kurzfassung (`costTxt`) rechnet wie die Kostenseite (EUR nur mit gespeicherten Kursen und eingeschalteter Umrechnung).
+- **Listen** (`card` in `ui.js`): links Typ-Symbol oder Bild, rechts Status-Schild (`bdg`: `ok` grün, `wn` orange, `no` rot; Farben `--ok`, `--warn`, `--err`, in Hell und Dunkel). Unter jeder Überschrift steht eine Summenzeile (`sum`), die nur gefüllte Teile zeigt.
+- **Menüs bündeln Aktionen**: das Reise-Menü (⋯ oben rechts, `#tmn`) ersetzt die sechs Knöpfe am Ende der Übersicht (Titelbild, Teilen/PDF, Kalender, Bearbeiten, Archivieren, Löschen); die Packliste hat ein Menü „Vorlagen“ (`#pm`). Beide nutzen `menu()` (Blatt in `#dlg2`, Einträge `data-m`). Das Detailblatt zeigt eine Icon-Leiste (`.acts`, Aktionen weiter über `data-a`) und ein Schließen-Kreuz.
+- Die Navigation unten wird beim Start mit Icons versehen (`NAVI` in `app.js`); `index.html` bleibt unverändert.

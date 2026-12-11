@@ -1,10 +1,10 @@
 # Reiseplaner – persönliche Reiseplanungs-App (PWA, iPhone-first)
 
-Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chronologischer Reiseplan mit Timeline, Buchungen mit Segmenten, Rechnungen von Unterkünften als PDF einlesen (auf dem Gerät), Orte (Suche, Ideen, Favoriten), Karte, Dokumente, wichtige Informationen, Kosten mit Währungen, Wetter, Kalender, Aufgaben, Packlisten, Erinnerungen, Backup/Wiederherstellung und PDF-Export.
+Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chronologischer Reiseplan mit Timeline, Buchungen mit Segmenten, Rechnungen von Unterkünften als PDF einlesen (auf dem Gerät), Orte (Suche, Ideen, Favoriten), Karte, Dokumente, wichtige Informationen, Kosten mit Währungen, Wetter, Kalender, Aufgaben, Packlisten, Erinnerungen, Backup/Wiederherstellung und PDF-Export. Seit 6.2.0 mit Icons, Zählern an den Reitern, einer Übersicht mit Kacheln (Buchungen, Kosten, Aufgaben, Dokumente), Status-Schildern und gebündelten Menüs.
 
 **Alle Daten liegen lokal im Browser (IndexedDB) auf deinem Gerät.** Es gibt kein Benutzerkonto, keinen Server und keine Cloud. Deshalb sind regelmäßige Backups wichtig (siehe [Backup und Wiederherstellung](#backup-und-wiederherstellung)).
 
-Stand: Version 6.1.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs. Kein Framework, kein TypeScript, kein Bundler.
+Stand: Version 6.2.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs. Kein Framework, kein TypeScript, kein Bundler.
 
 > Wichtig vorab: Die App wurde in einer Linux-Umgebung mit Chrome getestet (Unit- und End-to-End-Tests, siehe `docs/TESTBERICHT.md`). **Ein Test auf echtem iPhone-Safari steht noch aus.** Bitte nach der Installation die Checkliste unter [iPhone-Test](#iphone-test-checkliste) durchgehen.
 
@@ -71,8 +71,8 @@ Kein Server nötig für reine Syntaxprüfung: `npm run check`.
 
 ```bash
 npm run check       # Syntax, Imports, Precache-Liste, Versionsabgleich, Secret-Scan
-npm test            # 57 Unit-Tests (Node, ohne Browser): Fachlogik, ZIP, Backup, Datenbank/Migrationen, Proxy
-npm run test:e2e    # 50 End-to-End-Tests in echtem Chrome (ca. 1 Minute)
+npm test            # 62 Unit-Tests (Node, ohne Browser): Fachlogik, ZIP, Backup, Datenbank/Migrationen, Proxy
+npm run test:e2e    # 60 End-to-End-Tests in echtem Chrome (ca. 1 Minute)
 npm run verify      # check + test + build
 ```
 
@@ -132,6 +132,7 @@ Das war in dieser Umgebung nicht möglich. Bitte einmal prüfen:
 - [ ] Backup erstellen (Teilen-Dialog → „In Dateien sichern“) und mit einer zweiten Installation wiederherstellen
 - [ ] Karte (online), Wetter, Kurse
 - [ ] Hell/Dunkel, Tastatur verdeckt keine Eingabefelder, Dialoge lassen sich bedienen
+- [ ] Oberfläche 6.2.0: Icons in Navigation und Reitern sichtbar, Zähler an den Reitern, Kacheln der Übersicht, Reise-Menü (⋯ oben rechts), Icon-Leiste im Detailblatt, Farben der Status-Schilder in Hell und Dunkel
 
 ## Backup und Wiederherstellung
 
@@ -203,7 +204,8 @@ settings.js     Einstellungen, Backup/Wiederherstellung, Beispieldaten
 share.js        PDF- und ZIP-Export einer Reise
 reminders.js    Erinnerungen (in der App, Mitteilungen, ICS)
 extras.js       Wetter, Wechselkurse, PDF-Erzeugung
-ui.js           gemeinsame UI-Bausteine (Formular, Dialoge, Meldungen)
+ui.js           gemeinsame UI-Bausteine (Formular, Dialoge, Menü, Status-Schilder, Meldungen)
+icons.js        eigener Icon-Satz als Inline-SVG (ohne Abhängigkeit), Zuordnung Art → Icon
 lib.js          reine Fachlogik ohne Browserbezug (Zeiten, Timeline, Kosten, ICS …)
 db.js           IndexedDB, Schema-Version, Migrationen, Transaktionen
 zip.js          ZIP lesen/schreiben (ohne Bibliothek)

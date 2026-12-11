@@ -4,7 +4,7 @@ import assert from'node:assert/strict';
 import{readFileSync,writeFileSync,mkdtempSync}from'node:fs';
 import{tmpdir}from'node:os';
 import{join}from'node:path';
-import{launch,addDays,today,fill,submit,goto,hash,dbAll,PDF,outbound,setOffline,settle}from'./support.mjs';
+import{launch,addDays,today,fill,submit,goto,hash,dbAll,PDF,outbound,setOffline,settle,tripAct}from'./support.mjs';
 import{unzip}from'../../zip.js';
 
 let env,page,base,T0,START,END,TRIP,tmp;
@@ -139,7 +139,7 @@ describe('Reiseplaner im Browser',()=>{
   const ack=page.locator('[data-ack]').first();
   if(await ack.count()){const before=await page.locator('[data-ack]').count();await ack.click();await page.waitForTimeout(400);ok(await page.locator('[data-ack]').count()<before,'bestätigte Erinnerung verschwindet')}
   await tab('ov');
-  const f=await dl(()=>page.click('#ics'));ok(f.name.endsWith('.ics'));
+  const f=await dl(()=>tripAct(page,'ics'));ok(f.name.endsWith('.ics'));
   const ics=f.buf.toString();ok(ics.startsWith('BEGIN:VCALENDAR')&&ics.includes('BEGIN:VALARM')&&ics.includes('SUMMARY:'),'ICS mit Alarm');
   ok(ics.includes('\r\n'),'CRLF-Zeilenenden')});
 
@@ -151,7 +151,7 @@ describe('Reiseplaner im Browser',()=>{
   const st=await dbAll(page,'stations');ok(st.every(s=>typeof s.lat==='number'),'Stationen haben Koordinaten')});
 
  it('Teilen: Vertrauliches ist nicht vorausgewählt, PDF wird erzeugt',async()=>{
-  await tab('ov');await page.click('#sh');await page.waitForSelector('#dlg2[open] #sp');
+  await tab('ov');await tripAct(page,'sh');await page.waitForSelector('#dlg2[open] #sp');
   for(const k of['infos','notes','tasks'])assert.equal(await page.isChecked('#o_'+k),false,k+' darf nicht vorausgewählt sein');
   for(const k of['plan','bookings','places'])assert.equal(await page.isChecked('#o_'+k),true);
   await page.selectOption('#o_fmt','d');
@@ -174,7 +174,7 @@ describe('Reiseplaner im Browser',()=>{
   await page.waitForTimeout(300);ok((await txt()).includes('Letztes Backup:')&&!(await txt()).includes('noch nie'))});
 
  it('Wiederherstellen nach Löschen: alles ist wieder da (inkl. Dokument-Bytes und Segment-Zuordnung)',async()=>{
-  await tab('ov');page.once('dialog',d=>d.accept());await page.click('#dt');
+  await tab('ov');page.once('dialog',d=>d.accept());await tripAct(page,'dt');
   await page.waitForSelector('h1');await page.waitForTimeout(400);
   for(const s of['trips','items','bookings','docs','places','stations','tasks','notes','infos','packing'])assert.equal((await dbAll(page,s)).length,0,s+' leer nach Löschen');
   await goto(page,base,'/settings');
@@ -263,7 +263,7 @@ describe('Reiseplaner im Browser',()=>{
   ok(await page.locator('#sm').isVisible());await page.click('#sx');await setOffline(env.ctx,false)});
 
  it('Löschen einer Reise entfernt alle zugehörigen Daten',async()=>{
-  await tab('ov');page.once('dialog',d=>d.accept());await page.click('#dt');await page.waitForSelector('h1');await page.waitForTimeout(400);
+  await tab('ov');page.once('dialog',d=>d.accept());await tripAct(page,'dt');await page.waitForSelector('h1');await page.waitForTimeout(400);
   for(const s of['items','bookings','docs','places','stations','tasks','notes','infos','packing']){
    const left=(await dbAll(page,s)).filter(r=>r.tripId===TRIP);assert.equal(left.length,0,s+' ohne Reste')}
   assert.equal((await dbAll(page,'trips')).filter(t=>t.id===TRIP).length,0)});

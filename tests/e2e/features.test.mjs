@@ -1,7 +1,7 @@
 // Weitere Abnahmekriterien im Browser, aufbauend auf den Beispieldaten (Thailand-Rundreise mit 3 Stationen).
 import{describe,it,before,after,beforeEach}from'node:test';
 import assert from'node:assert/strict';
-import{launch,fill,submit,goto,dbAll,settle,setOffline}from'./support.mjs';
+import{launch,fill,submit,goto,dbAll,settle,setOffline,tripAct,packAct}from'./support.mjs';
 
 let env,page,base,TRIP,Y;
 const ok=(c,m)=>assert.ok(c,m);
@@ -17,7 +17,7 @@ describe('Funktionen auf Beispieldaten',()=>{
  beforeEach(async()=>{if(page)await closeDlg()});
 
  it('Reise bearbeiten',async()=>{
-  await tab('ov');await page.click('#et');await page.waitForSelector('#dlg[open] [name=name]');
+  await tab('ov');await tripAct(page,'et');await page.waitForSelector('#dlg[open] [name=name]');
   await fill(page,{name:'Thailand Nord und Süd',dest:'Königreich Thailand'});await submit(page);await settle(page);
   ok((await txt('#tt')).includes('Thailand Nord und Süd'));ok((await txt('#ts2')).includes('Königreich Thailand'));
   assert.equal((await dbAll(page,'trips'))[0].name,'Thailand Nord und Süd')});
@@ -106,11 +106,11 @@ describe('Funktionen auf Beispieldaten',()=>{
 
  it('Packlisten-Vorlage: Anwenden erzeugt unabhängige Kopien, die Vorlage bleibt unverändert',async()=>{
   await tab('packing');
-  page.once('dialog',d=>d.accept('Basis'));await page.click('#ts');await page.waitForTimeout(300);
+  page.once('dialog',d=>d.accept('Basis'));await packAct(page,'ts');await page.waitForTimeout(300);
   const tpl=async()=>JSON.stringify((await dbAll(page,'settings')).find(s=>s.id==='tpl').v);
   const before=await tpl();ok(before.includes('Sonnencreme'),before);
   const ids0=(await dbAll(page,'packing')).map(x=>x.id);
-  await page.click('#tl');await page.click('#dlg2[open] .opt >> nth=0');await settle(page);
+  await packAct(page,'tl');await page.click('#dlg2[open] .opt >> nth=0');await settle(page);
   const all=await dbAll(page,'packing');assert.equal(all.length,ids0.length*2,'Kopien angelegt');
   const copy=all.find(x=>!ids0.includes(x.id));
   await page.locator(`[data-c="packing:${copy.id}"]`).check();await settle(page);
@@ -169,7 +169,7 @@ describe('Funktionen auf Beispieldaten',()=>{
   finally{await page.unroute(/api\.open-meteo\.com|geocoding-api\.open-meteo\.com/)}});
 
  it('Reise löschen',async()=>{
-  await tab('ov');page.once('dialog',d=>d.accept());await page.click('#dt');await page.waitForSelector('.card.trip',{state:'detached'}).catch(()=>{});await settle(page);
+  await tab('ov');page.once('dialog',d=>d.accept());await tripAct(page,'dt');await page.waitForSelector('.card.trip',{state:'detached'}).catch(()=>{});await settle(page);
   assert.equal((await dbAll(page,'trips')).length,0);ok((await txt()).includes('Noch keine kommende Reise'))});
 
  it('keine unerwarteten Konsolenfehler',async()=>{

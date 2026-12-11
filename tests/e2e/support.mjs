@@ -54,6 +54,10 @@ export async function launch({offlineCapable=true}={}){
 // ---------- Hilfen ----------
 export const addDays=(d,n)=>{const[y,m,dd]=d.split('-').map(Number),x=new Date(Date.UTC(y,m-1,dd+n));return x.toISOString().slice(0,10)};
 export const today=page=>page.evaluate(()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`});
+/** Reise-Menü (⋯ oben rechts) öffnen und einen Eintrag wählen: cv, sh, ics, et, ar, dt. */
+export const tripAct=async(page,k)=>{await page.click('#tmn');await page.click(`#dlg2[open] [data-m="${k}"]`)};
+/** Packlisten-Menü „Vorlagen“: ts (speichern), tl (übernehmen), tm (löschen). */
+export const packAct=async(page,k)=>{await page.click('#pm');await page.click(`#dlg2[open] [data-m="${k}"]`)};
 /** Formularfelder per name füllen (Dialog #dlg bzw. angegebener Selektor). */
 export async function fill(page,vals,dlg='#dlg'){
  for(const[k,v]of Object.entries(vals)){

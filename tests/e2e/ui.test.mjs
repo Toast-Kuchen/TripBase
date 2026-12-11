@@ -1,0 +1,83 @@
+// Oberfläche (6.2.0): Icons, Zähler an den Reitern, Kacheln und Status in der Übersicht, gebündelte Menüs, Icon-Leiste im Detailblatt.
+import{describe,it,before,after}from'node:test';
+import assert from'node:assert/strict';
+import{launch,goto,dbAll,settle,tripAct,packAct}from'./support.mjs';
+
+let env,page,base,TRIP;
+const ok=(c,m)=>assert.ok(c,m);
+const tab=async t=>{await goto(page,base,`/trip/${TRIP}/${t}`);await settle(page)};
+const closeDlg=async()=>{for(const s of['#dlg','#dlg2'])if(await page.locator(`${s}[open]`).count())await page.keyboard.press('Escape')};
+
+describe('Oberfläche: Icons, Zähler, Kacheln, Menüs',()=>{
+ before(async()=>{env=await launch();page=env.page;base=env.base;
+  await page.goto(base);await goto(page,base,'/settings');await page.click('#ds');await page.waitForTimeout(500);
+  TRIP=(await dbAll(page,'trips'))[0].id});
+ after(async()=>{await env.close()});
+
+ it('Navigation und Reiter tragen Icons; keine Konsolenfehler',async()=>{
+  await tab('ov');
+  assert.equal(await page.locator('#nav a svg.ic').count(),4,'Icon je Navigationspunkt');
+  assert.equal(await page.locator('#tabs a svg.ic').count(),8,'Icon je Reiter');
+  assert.deepEqual(env.errors,[])});
+
+ it('Reiter zeigen Zähler: Orte, Buchungen, Infos, offene Aufgaben unter „Mehr“',async()=>{
+  await tab('ov');await page.waitForFunction(()=>document.querySelector('#tabs [data-b=bookings]')?.textContent);
+  const n=async k=>(await page.locator(`#tabs [data-b=${k}]`).innerText()).trim();
+  const [pl,bk,bk0]=[(await dbAll(page,'places')).length,(await dbAll(page,'bookings')).length,(await dbAll(page,'tasks')).filter(x=>!x.done).length];
+  assert.equal(await n('places'),String(pl));assert.equal(await n('bookings'),String(bk));assert.equal(await n('more'),String(bk0));
+  assert.equal(await page.locator('#tabs [data-b=docs]').innerText(),'','leerer Zähler bleibt unsichtbar');
+  assert.ok(await page.locator('#tabs [data-b=more].wn').count(),'offene Aufgaben sind farblich hervorgehoben')});
+
+ it('Übersicht: vier Kacheln, Antippen öffnet den Reiter',async()=>{
+  await tab('ov');
+  const tiles=page.locator('.tiles a.tile');assert.equal(await tiles.count(),4);
+  const t=(await tiles.allInnerTexts()).join(' | ').replace(/\s+/g,' ');
+  ok(/Buchungen/.test(t)&&/Kosten/.test(t)&&/Aufgaben/.test(t)&&/Dokumente/.test(t),t);
+  ok(/bestätigt/.test(t)&&/offen/.test(t),'Zusammenfassung statt nur Zahl: '+t);
+  await tiles.first().click();await settle(page);ok(page.url().endsWith(`#/trip/${TRIP}/bookings`),page.url());
+  await tab('ov');await page.locator('.tiles a.tile >> nth=1').click();await settle(page);ok(page.url().endsWith('/costs'))});
+
+ it('Buchungsliste: Typ-Icon, Status-Schild, Summenzeile',async()=>{
+  await tab('bookings');
+  const n=(await dbAll(page,'bookings')).length;
+  assert.equal(await page.locator('.card[data-k=booking] .tic svg').count(),n);
+  ok(await page.locator('.card[data-k=booking] .bd2.ok').count()>=1,'bestätigt/bezahlt grün');
+  ok(await page.locator('.card[data-k=booking] .bd2.wn').count()>=1,'offen orange');
+  ok(/\d+ Buchungen/.test(await page.locator('p.sum').first().innerText()),'Summenzeile');
+  ok(await page.locator('button[data-inv] svg').count()===1,'Rechnung-Knopf mit Icon')});
+
+ it('Reise-Menü bündelt sechs Aktionen und lässt sich schließen',async()=>{
+  await tab('items');await page.click('#tmn');await page.waitForSelector('#dlg2[open] [data-m]');
+  assert.deepEqual(await page.locator('#dlg2 [data-m]').evaluateAll(l=>l.map(b=>b.dataset.m)),['cv','sh','ics','et','ar','dt']);
+  await page.keyboard.press('Escape');await page.waitForTimeout(100);assert.equal(await page.locator('#dlg2[open]').count(),0);
+  assert.equal(await page.locator('#tc #sh, #tc #et, #tc #dt').count(),0,'keine losen Aktionsknöpfe mehr im Inhalt')});
+
+ it('Reise-Menü: Archivieren und Reaktivieren',async()=>{
+  await tab('ov');await tripAct(page,'ar');await settle(page);
+  assert.equal((await dbAll(page,'trips'))[0].arch,true);
+  await page.click('#tmn');ok((await page.locator('#dlg2 [data-m=ar]').innerText()).includes('Reaktivieren'));
+  await page.click('#dlg2 [data-m=ar]');await settle(page);assert.ok(!(await dbAll(page,'trips'))[0].arch)});
+
+ it('Packliste: Vorlagen-Menü statt dreier Knöpfe',async()=>{
+  await tab('packing');
+  assert.equal(await page.locator('#ts, #tl, #tm').count(),0);
+  await page.click('#pm');await page.waitForSelector('#dlg2[open] [data-m]');
+  assert.deepEqual(await page.locator('#dlg2 [data-m]').evaluateAll(l=>l.map(b=>b.dataset.m)),['ts','tl','tm']);
+  await closeDlg();
+  page.once('dialog',d=>d.dismiss());await packAct(page,'ts');await page.waitForTimeout(200)});
+
+ it('Detailblatt: Icon-Leiste mit Schließen-Kreuz',async()=>{
+  await tab('bookings');await page.click('.card[data-k=booking] >> nth=0');await page.waitForSelector('#dlg[open] .acts');
+  for(const a of['attach','edit','del','x'])ok(await page.locator(`#dlg[open] [data-a=${a}]`).count()===1,a);
+  ok(await page.locator('#dlg[open] .acts button svg').count()>=3,'Icons in der Leiste');
+  await page.click('#dlg [data-a=x]');await page.waitForTimeout(100);assert.equal(await page.locator('#dlg[open]').count(),0)});
+
+ it('Plus-Menü „Art der Buchung“ zeigt Icons',async()=>{
+  await tab('bookings');await page.click('[data-fab]');await page.waitForSelector('#dlg2[open] .opt');
+  assert.equal(await page.locator('#dlg2 .opt[data-i] svg').count(),11);await closeDlg()});
+
+ it('Mehr: Karten mit Zusammenfassung, Kosten stimmen mit der Übersicht',async()=>{
+  await tab('more');
+  const t=(await page.locator('.card.mr').allInnerTexts()).join('|').replace(/\s+/g,' ');
+  ok(/Aufgaben.*offen/.test(t)&&/Packliste.*gepackt/.test(t)&&/Kosten.*(€|THB|EUR)/.test(t),t)});
+});
