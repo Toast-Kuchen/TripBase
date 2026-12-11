@@ -15,7 +15,7 @@ const pdf=async html=>{const g=await env.browser.newPage();await g.setContent(`<
 const pick=async(name,buf)=>{
  const[fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('[data-inv]')]);
  await fc.setFiles({name,mimeType:'application/pdf',buffer:buf});await page.waitForSelector('#dlg[open] [name=docName]')};
-const docInfo=()=>page.evaluate(()=>new Promise(res=>{const r=indexedDB.open('reiseplaner');r.onsuccess=()=>{const q=r.result.transaction('docs').objectStore('docs').getAll();q.onsuccess=()=>res(q.result.map(d=>({name:d.name,bookingId:d.bookingId,size:d.blob?.size,type:d.blob?.type})))}}));
+const docInfo=()=>page.evaluate(()=>new Promise(res=>{const r=indexedDB.open('reiseplaner');r.onsuccess=()=>{const q=r.result.transaction('docs').objectStore('docs').getAll();q.onsuccess=()=>res(q.result.map(d=>({name:d.name,bookingId:d.bookingId,size:d.size??d.blob?.size,type:d.type??d.blob?.type})))}}));
 
 describe('Rechnung einlesen',()=>{
  before(async()=>{env=await launch();page=env.page;base=env.base;
@@ -48,7 +48,7 @@ describe('Rechnung einlesen',()=>{
   assert.equal(await val('title'),'Hotel Seeblick GmbH');
   assert.equal(await val('address'),'Seestraße 12, 83700 Rottach-Egern');
   assert.equal(await val('date'),addDays(START,1));assert.equal(await val('endDate'),addDays(START,5));
-  assert.equal(await val('price'),'540');assert.equal(await val('cur'),'EUR');assert.equal(await val('ref'),'2026-00123');
+  assert.equal(await val('price'),'540,00');assert.equal(await val('cur'),'EUR');assert.equal(await val('ref'),'2026-00123');
   assert.equal(await val('phone'),'+49 8022 12345');assert.equal(await val('url'),'https://www.seeblick.example');
   assert.equal(await val('docName'),'Rechnung Seeblick.pdf');
   ok((await txt('#dlg')).includes('Bitte alle Angaben prüfen'),'Hinweis im Dialog: '+(await txt('#dlg')).slice(0,200));
@@ -85,7 +85,7 @@ describe('Rechnung einlesen',()=>{
   assert.equal(await val('provider'),'Booking.com');assert.equal(await val('ref'),'1234567890');
   assert.equal(await val('date'),addDays(START,2));assert.equal(await val('time'),'15:00');
   assert.equal(await val('endDate'),addDays(START,6));assert.equal(await val('end'),'11:00');
-  assert.equal(await val('price'),'12800');assert.equal(await val('cur'),'THB');
+  assert.equal(await val('price'),'12.800,00');assert.equal(await val('cur'),'THB');
   assert.equal(await page.isChecked('#dlg[open] [name=paid]'),false);
   await submit(page);await settle(page);
   const b=(await dbAll(page,'bookings')).find(x=>x.title==='Sukhumvit Boutique Hotel');ok(b);assert.equal(b.cur,'THB')});

@@ -4,7 +4,7 @@ Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chrono
 
 **Alle Daten liegen lokal im Browser (IndexedDB) auf deinem Gerät.** Es gibt kein Benutzerkonto, keinen Server und keine Cloud. Deshalb sind regelmäßige Backups wichtig (siehe [Backup und Wiederherstellung](#backup-und-wiederherstellung)).
 
-Stand: Version 6.3.1, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs, Tesseract.js (lokal) für die Texterkennung von Fotos und Scans. Kein Framework, kein TypeScript, kein Bundler.
+Stand: Version 6.3.2, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs, Tesseract.js (lokal) für die Texterkennung von Fotos und Scans. Kein Framework, kein TypeScript, kein Bundler.
 
 > Wichtig vorab: Die App wurde in einer Linux-Umgebung mit Chrome getestet (Unit- und End-to-End-Tests, siehe `docs/TESTBERICHT.md`). **Ein Test auf echtem iPhone-Safari steht noch aus.** Bitte nach der Installation die Checkliste unter [iPhone-Test](#iphone-test-checkliste) durchgehen.
 
@@ -131,6 +131,8 @@ Das war in dieser Umgebung nicht möglich. Bitte einmal prüfen:
 - [ ] Buchungen → „Dokument einlesen“: PDF mit Text wählen, Felder prüfen, speichern; danach auch im Flugmodus wiederholen (pdf.js und sein Worker laufen auf Safari noch ungetestet)
 - [ ] „Dokument einlesen“ mit Foto (Kamera oder Fotos) einer Rechnung: Zuschneideblatt (Rahmen ziehen, Drehen, Automatisch), Lesen, Prüfdialog, Speichern; auch im Flugmodus. Prüfen: Dauer pro Seite, ob die Seite bei einem großen Foto neu lädt (Speicher), ob die Texterkennung auf Safari startet (WebAssembly, Worker; ohne SIMD wird der einfache Kern geladen)
 - [ ] Hohe Formulare (Neue Buchung: Unterkunft, Reise bearbeiten) auf dem iPhone: Oberkante und Titel sichtbar, mit und ohne Tastatur bis zum Speichern scrollbar (6.3.1 behebt das Abschneiden oben)
+- [ ] „Dokument einlesen“ mit Foto **und** PDF bis zum Speichern auf dem iPhone (6.3.2 legt Dokumente als Bytes ab, weil Safari Blobs in IndexedDB ablehnt); danach im Reiter Dokumente öffnen, auch im Flugmodus
+- [ ] Preisfelder (Neue Buchung, Rechnung prüfen): zeigt „1.510,00“, auch beim Tippen mit der iPhone-Zahlentastatur (Komma oder Punkt)
 - [ ] „Dokument einlesen“ mit Scan-PDF (nur Bild), Flug-/Zug-/Mietwagen-Bestätigung und Eintrittskarte; „Art des Dokuments“ im Prüfdialog wechseln; sonstiges Dokument ablegen und im Reiter Dokumente über den erkannten Text suchen
 - [ ] Backup erstellen (Teilen-Dialog → „In Dateien sichern“) und mit einer zweiten Installation wiederherstellen
 - [ ] Karte (online), Wetter, Kurse

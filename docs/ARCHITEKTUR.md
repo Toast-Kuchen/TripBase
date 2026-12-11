@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.3.1, Datenschema 3.
+Stand: Version 6.3.2, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -81,7 +81,7 @@ Der Router serialisiert Aufrufe (läuft einer, wird danach genau einmal neu gere
 - **App-Hülle**: Der Service Worker legt beim Installieren alle Dateien der Liste `A` (`sw.js`) in den Cache (`caches.addAll`). Anfragen derselben Herkunft werden zuerst aus dem Cache beantwortet (Cache-First). Navigationsanfragen ohne Treffer fallen auf `index.html` zurück.
 - **Version**: `V` wird beim Build/Dev-Start aus einem Hash über alle Dateien gesetzt. Eine geänderte Datei ergibt einen neuen Cache; alte Caches werden beim Aktivieren gelöscht. Nutzer bekommen eine neue Fassung beim nächsten Start (kein erzwungenes Neuladen während der Arbeit).
 - **Externe Dienste** laufen **am Service Worker vorbei** direkt ins Netz (Karten, Suche, Wetter, Kurse). Es werden keine fremden Antworten im Cache Storage abgelegt. Dadurch gibt es auch keine Offline-Kartenkacheln.
-- **Nutzerdaten** liegen in IndexedDB (Reisen, Dokumente als Blob). Sie sind vollständig offline les- und schreibbar.
+- **Nutzerdaten** liegen in IndexedDB (Reisen, Dokumente als Bytes/ArrayBuffer – Safari speichert Blobs in IndexedDB nicht zuverlässig; `db.js` wandelt beim Schreiben und Lesen). Sie sind vollständig offline les- und schreibbar.
 - **Persistenz**: `navigator.storage.persist()` wird angefragt. Ob iOS dies gewährt, lässt sich nicht erzwingen; deshalb Backup-Hinweis.
 - `npm run check` stellt sicher, dass jede importierte Datei auch in der Precache-Liste steht. Fehlt eine, würde die App offline nicht starten.
 
@@ -101,7 +101,7 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 
 ## Warum so
 
-- **IndexedDB statt localStorage**: Dokumente als Blob, Transaktionen, Indizes.
+- **IndexedDB statt localStorage**: Dokumente als ArrayBuffer (`buf`, im Speicher als `blob`), Transaktionen, Indizes.
 - **Eigene ZIP-Implementierung**: kleine Abhängigkeitsliste, bekannte Grenzen (kein ZIP64) und Tests.
 - **Wall-Clock-Zeiten**: Eine Reiseplanung arbeitet mit Orts­zeiten; Zeitzonenlogik wäre Fehlerquelle ohne Nutzen für den MVP.
 - **Karte ohne Offline-Kacheln**: Die Nutzungsbedingungen der OSM-Kachelserver verbieten Massen-Download; echte Offline-Karten gehören zu Version 2 (eigene Quelle nötig).

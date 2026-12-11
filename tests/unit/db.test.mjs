@@ -91,3 +91,37 @@ test('errOf: nimmt den Fehler der Anfrage, sonst den der Transaktion, sonst eine
  assert.equal(D.errOf({target:{error:null}},{error:tr}),tr);
  assert.equal(D.errOf(undefined,{error:tr}),tr);
  assert.equal(D.errOf({target:{}},{error:null}).message,'Datenbankfehler')});
+
+// ---- Dokumente als Bytes (Safari/iOS speichert Blobs in IndexedDB unzuverlässig) ----
+const getRaw=async(s,id)=>{const db=await raw('reiseplaner',D.VERSION,()=>{});try{return await new Promise((res,rej)=>{const q=db.transaction(s).objectStore(s).get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}finally{db.close()}};
+const bytesOf=async b=>[...new Uint8Array(await b.arrayBuffer())];
+const mkdoc=(id,bytes)=>({id,tripId:'t1',name:id+'.pdf',type:'application/pdf',blob:new Blob([new Uint8Array(bytes)],{type:'application/pdf'}),bookingId:'',segId:''});
+
+test('Dokumente liegen als ArrayBuffer in der Datenbank, nicht als Blob – gelesen werden sie wieder zum Blob',async()=>{
+ await wipe();const d=mkdoc('d1',[1,2,3,250]);
+ const r=await D.put('docs',d);
+ assert.ok(r.blob instanceof Blob,'der Datensatz im Speicher behält sein Blob');
+ const s=await getRaw('docs','d1');
+ assert.ok(s.buf instanceof ArrayBuffer,'abgelegt als ArrayBuffer');assert.equal('blob'in s,false,'kein Blob in der Datenbank');
+ assert.deepEqual([s.size,s.type],[4,'application/pdf']);
+ for(const g of[await D.get('docs','d1'),(await D.all('docs'))[0],(await D.byTrip('docs','t1'))[0]]){
+  assert.ok(g.blob instanceof Blob);assert.equal('buf'in g,false);assert.equal(g.blob.type,'application/pdf');assert.deepEqual(await bytesOf(g.blob),[1,2,3,250])}
+ const g=await D.get('docs','d1');g.name='neu.pdf';await D.put('docs',g); // Umbenennen: lesen, ändern, speichern
+ assert.deepEqual(await bytesOf((await D.get('docs','d1')).blob),[1,2,3,250]);assert.equal((await D.get('docs','d1')).name,'neu.pdf');
+ await D.put('docs',{id:'d2',tripId:'t1',name:'ohne'}); // Datensatz ohne Datei
+ assert.equal((await D.get('docs','d2')).blob,undefined)});
+
+test('putAll, replaceAll und mergeAll legen Dokumente ebenfalls als Bytes ab',async()=>{
+ await wipe();
+ await D.putAll([['trips',{id:'t1',name:'A',start:'2026-01-01',end:'2026-01-02'}],['docs',mkdoc('a',[9,8])],['bookings',{id:'b1',tripId:'t1',title:'x'}]]);
+ assert.ok((await getRaw('docs','a')).buf instanceof ArrayBuffer);assert.deepEqual(await bytesOf((await D.get('docs','a')).blob),[9,8]);
+ await D.replaceAll({trips:[{id:'t1',name:'A',start:'2026-01-01',end:'2026-01-02'}],docs:[mkdoc('b',[7]),mkdoc('c',[6,6])]});
+ const s=await getRaw('docs','c');assert.ok(s.buf instanceof ArrayBuffer&&!('blob'in s));assert.deepEqual((await D.all('docs')).map(x=>x.id).sort(),['b','c']);
+ await D.mergeAll({trips:[{id:'t2',name:'B',start:'2026-02-01',end:'2026-02-02'}],docs:[{...mkdoc('e',[5]),tripId:'t2'}]});
+ assert.ok((await getRaw('docs','e')).buf instanceof ArrayBuffer);assert.deepEqual(await bytesOf((await D.get('docs','e')).blob),[5])});
+
+test('enBlob/deBlob: Datensätze ohne Blob bleiben unverändert, ein Blob-Fehler wird gemeldet und weitergegeben',async()=>{
+ const x={id:'q',name:'n'};assert.equal(await D.enBlob(x),x);assert.equal(D.deBlob(x),x);assert.equal(D.deBlob(null),null);
+ await wipe();const errs=[];D.setErrorHandler(e=>errs.push(e));
+ const kaputt={id:'k',tripId:'t1',blob:{arrayBuffer:async()=>{throw new Error('Datei nicht lesbar')}}};
+ await assert.rejects(()=>D.put('docs',kaputt),/Datei nicht lesbar/);assert.equal(errs.length,1);D.setErrorHandler(null)});

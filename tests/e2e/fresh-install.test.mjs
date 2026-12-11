@@ -45,7 +45,7 @@ describe('Wiederherstellung auf frischer Installation',()=>{
    const pv=await txt(page,'#dlg2');ok(pv.includes('Thailand-Rundreise')&&/\d+ Plan/.test(pv)&&pv.includes('Dokumente'),pv);
    await page.click('#dlg2 [data-a=replace]');await page.waitForTimeout(800);
    const trips=await dbAll(page,'trips');assert.equal(trips.length,1);ok(trips[0].img.startsWith('data:image/jpeg'),'Titelbild');
-   const docs=await dbAll(page,'docs');assert.equal(docs.length,1);assert.equal(docs[0].blob.size,PDF.length);
+   const docs=await dbAll(page,'docs');assert.equal(docs.length,1);assert.equal(docs[0].size,PDF.length);ok(!('blob'in docs[0])&&'buf'in docs[0],'Datei als Bytes (buf), kein Blob in der Datenbank');
    assert.equal((await dbAll(page,'stations')).length,3);
    // Alles in der Oberfläche erreichbar und Dokument unverändert
    await goto(page,base,`/trip/${trips[0].id}/docs`);await settle(page);await page.click('.card[data-k=doc]');await page.waitForSelector('#dlg[open] a.btn.pri[href^="blob:"]');

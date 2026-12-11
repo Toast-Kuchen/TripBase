@@ -99,10 +99,18 @@ test('backupDue: erinnert ab 30 Tagen und nur bei vorhandenen Daten',()=>{
   assert.equal(L.backupDue(null,true,now),true);assert.equal(L.backupDue(null,false,now),false);
   assert.equal(L.backupDue(now-10*864e5,true,now),false);assert.equal(L.backupDue(now-31*864e5,true,now),true);
 });
+test('parseMoney liest deutsche und englische Beträge, fmtNum zeigt sie deutsch mit zwei Nachkommastellen',()=>{
+  for(const[i,o]of[['1.510,00',1510],['1510',1510],['1510,5',1510.5],['1 510,00 €',1510],['€ 1.510,00',1510],['1,510.00',1510],['12.50',12.5],['12,5',12.5],['1.510',1510],['1.510.000',1510000],['0.500',0.5],['12.345,67',12345.67],['1,510,000',1510000],['-45,90',-45.9],['  540  ',540],['1.5',1.5],['89,999',90],[1510,1510]])
+   assert.equal(L.parseMoney(i),o,String(i));
+  assert.equal(L.parseMoney(''),null);assert.equal(L.parseMoney('   '),null);assert.equal(L.parseMoney(null),null);
+  for(const x of['abc','€','--','.,'])assert.ok(Number.isNaN(L.parseMoney(x)),x);
+  assert.equal(L.fmtNum(1510),'1.510,00');assert.equal(L.fmtNum(0.5),'0,50');assert.equal(L.fmtNum(1234567.891),'1.234.567,89');
+  assert.equal(L.parseMoney(L.fmtNum(1234567.89)),1234567.89,'Hin- und Rückweg');
+});
 test('Geld: Originalbetrag bleibt, EUR zusätzlich und abschaltbar',()=>{
-  assert.equal(L.money(2500,'THB',{THB:0.0265}),'2.500 THB (ca. 66 €)');
-  assert.equal(L.money(2500,'thb',{THB:0.0265},false),'2.500 THB');
-  assert.equal(L.money(820,'EUR',{}),'820 EUR');assert.equal(L.money(null,'EUR'),'');
+  assert.equal(L.money(2500,'THB',{THB:0.0265}),'2.500,00 THB (ca. 66 €)');
+  assert.equal(L.money(2500,'thb',{THB:0.0265},false),'2.500,00 THB');
+  assert.equal(L.money(820,'EUR',{}),'820,00 EUR');assert.equal(L.money(1510.5,'EUR',{}),'1.510,50 EUR');assert.equal(L.money(null,'EUR'),'');
   const sums=L.sumByCurrency([{price:100,cur:'EUR'},{price:1000,cur:'THB'},{price:5,cur:'THB',status:'storniert'},{price:null}]);
   assert.deepEqual(sums,{EUR:100,THB:1000});
   assert.equal(Math.round(L.totalEur(sums,{THB:0.03})),130);assert.equal(L.totalEur(sums,{}),null);

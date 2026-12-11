@@ -184,7 +184,7 @@ describe('Reiseplaner im Browser',()=>{
   assert.equal(await page.locator('#dlg2 [data-a=merge]').count(),0,'ohne Bestand kein „Hinzufügen“');
   await page.click('#dlg2 [data-a=replace]');await page.waitForTimeout(700);
   for(const s of['trips','stations','items','bookings','places','tasks','packing','infos','docs','notes'])assert.equal((await dbAll(page,s)).length,backupCounts[s],'Anzahl '+s+' wie im Backup');
-  const d=await dbAll(page,'docs');assert.equal(d.length,1);assert.equal(d[0].blob.size,PDF.length);
+  const d=await dbAll(page,'docs');assert.equal(d.length,1);assert.equal(d[0].size,PDF.length);ok(!('blob'in d[0])&&'buf'in d[0],'Datei als Bytes (buf), kein Blob in der Datenbank');
   const bk=(await dbAll(page,'bookings')).find(b=>b.title==='Hinflug');assert.equal(d[0].segId,bk.segs[1].id,'Segment-Zuordnung erhalten');
   assert.equal((await dbAll(page,'stations')).length,2);ok((await dbAll(page,'trips'))[0].img.startsWith('data:image/jpeg'),'Titelbild wiederhergestellt');
   TRIP=(await dbAll(page,'trips'))[0].id});

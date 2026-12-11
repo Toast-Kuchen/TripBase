@@ -21,12 +21,19 @@ export function layoutText(pages){
 /** Spaltenköpfe „ANREISE / ABREISE“ (Booking.com u. a.) mit Tag, Monat, Wochentag und Uhrzeit untereinander: liefert Zeilen wie „Anreise: 14 Jul 15:00“.
  *  Arbeitet mit den Positionen der Textteile (PDF-Textebene oder Wortkästen der Texterkennung); Monate dürfen leicht verlesen sein („JuLr“). */
 const MON3={jan:'Jan',feb:'Feb',mar:'Mär',mär:'Mär',apr:'Apr',mai:'Mai',may:'Mai',jun:'Jun',jul:'Jul',aug:'Aug',sep:'Sep',okt:'Okt',oct:'Okt',nov:'Nov',dez:'Dez',dec:'Dez'};
+// Monat aus einem (evtl. verlesenen) Wort: erst nach den ersten drei Buchstaben, sonst nach dem ähnlichsten Monatsnamen (gleicher Anfangsbuchstabe, höchstens 2 Fehler, eindeutig) – „JUuLr“ → Jul
+const MNAME=[['Jan','januar','january'],['Feb','februar','february'],['Mär','märz','maerz','march','mrz'],['Apr','april'],['Mai','may'],['Jun','juni','june'],['Jul','juli','july'],['Aug','august'],['Sep','sept','september'],['Okt','oktober','october'],['Nov','november'],['Dez','dezember','december']];
+const lev=(a,b)=>{let r=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(r[j]+1,n[j-1]+1,r[j-1]+(a[i-1]===b[j-1]?0:1));r=n}return r[b.length]};
+const monOf=w=>{const x=w.replace(/[^\p{L}]/gu,'').toLowerCase();if(x.length<3)return'';if(MON3[x.slice(0,3)])return MON3[x.slice(0,3)];
+ let best=9,res=new Set;for(const m of MNAME)for(const n of[m[0].toLowerCase(),...m.slice(1)]){if(n[0]!==x[0])continue;const d=lev(x,n);if(d<best){best=d;res=new Set([m[0]])}else if(d===best)res.add(m[0])}
+ return best<=(x.length>=5?2:1)&&res.size===1?[...res][0]:''};
 const CL=[['in',/^(?:an-?reise|check-?in|arrival|ankunft)$/i],['out',/^(?:ab-?reise|check-?out|departure|abfahrt)$/i]];
 export function colLines(pages){
  const out=[];
  for(const items of pages){
   const it=items.filter(i=>i&&typeof i.str==='string'&&i.str.trim()),cx=i=>i.x+(i.w||0)/2;
   const heads=it.map(i=>{const c=CL.find(([,re])=>re.test(i.str.trim().replace(/[:.]$/,'')));return c?{k:c[0],i}:null}).filter(Boolean);
+  const rs=[];
   for(const{k,i:L}of heads){
    const lh=L.h||10,sib=heads.find(o=>o.k!==k&&Math.abs(o.i.y-L.y)<=.6*lh),tol=sib?.5*Math.abs(cx(sib.i)-cx(L)):Math.max(40,1.5*(L.w||40));
    // Teile unter dem Kopf im Spaltenstreifen; Zeilenhöhe u aus den ersten Teilen (der Kopf ist oft kleiner als die Zahlen darunter), Abbruch bei großer Lücke
@@ -36,9 +43,14 @@ export function colLines(pages){
    const lines=[];for(const p of keep){const l=lines.find(l=>Math.abs(l.y-p.y)<=.6*u);l?l.p.push(p):lines.push({y:p.y,p:[p]})}
    const s=lines.map(l=>l.p.sort((a,b)=>a.x-b.x).map(p=>p.str.trim()).join(' ')).join(' '),tr=/(\d{1,2})[:.](\d{2})\s*(?:-|–|bis|to)\s*(\d{1,2})[:.](\d{2})/.exec(s),t1=!tr&&/(?<![\d.])(\d{1,2}):(\d{2})(?!\d)/.exec(s),
     rest=s.replace(/\d{1,2}[:.]\d{2}(?:\s*(?:-|–|bis|to)\s*\d{1,2}[:.]\d{2})?/g,' ').split(/\s+/),
-    day=rest.find(w=>/^\d{1,2}$/.test(w)&&+w>=1&&+w<=31),mo=rest.map(w=>MON3[w.replace(/[^\p{L}]/gu,'').toLowerCase().slice(0,3)]).find(Boolean),yr=rest.find(w=>/^20\d\d$/.test(w)),
+    day=rest.find(w=>/^\d{1,2}$/.test(w)&&+w>=1&&+w<=31),mo=rest.map(monOf).find(Boolean),yr=rest.find(w=>/^20\d\d$/.test(w)),
     time=tr?(k==='in'?`${tr[1].padStart(2,'0')}:${tr[2]}`:`${tr[3].padStart(2,'0')}:${tr[4]}`):t1?`${t1[1].padStart(2,'0')}:${t1[2]}`:'';
-   if(day&&mo)out.push(`${k==='in'?'Anreise':'Abreise'}: ${day} ${mo}${yr?' '+yr:''}${time?' '+time:''}`)}}
+   if(day)rs.push({k,day:+day,mo,yr,time})}
+  // Monat nicht lesbar, aber der Monat der Gegenseite bekannt: Abreise im selben (oder nächsten) Monat wie die Anreise
+  const ai=rs.find(r=>r.k==='in'),ao=rs.find(r=>r.k==='out'),M12=MNAME.map(m=>m[0]);
+  if(ai?.mo&&ao&&!ao.mo)ao.mo=M12[(M12.indexOf(ai.mo)+(ao.day<ai.day?1:0))%12];
+  else if(ao?.mo&&ai&&!ai.mo)ai.mo=M12[(M12.indexOf(ao.mo)+(ai.day>ao.day?11:0))%12];
+  for(const r of rs)if(r.mo)out.push(`${r.k==='in'?'Anreise':'Abreise'}: ${r.day} ${r.mo}${r.yr?' '+r.yr:''}${r.time?' '+r.time:''}`)}
  return out.join('\n')}
 
 /** Text einer Seite aus Textteilen: Zeilen mit Tabulator zwischen Spalten, dazu die Spaltenblöcke (Anreise/Abreise). */
