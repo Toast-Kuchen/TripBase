@@ -7,12 +7,12 @@ import{spawnSync}from'node:child_process';
 import{precacheList,stampSw}from'./sw-stamp.mjs';
 
 const root=join(dirname(fileURLToPath(import.meta.url)),'..'),dist=join(root,'dist'),run=s=>{const r=spawnSync(process.execPath,[join(root,'scripts',s)],{stdio:'inherit'});if(r.status)process.exit(r.status)};
-if(!existsSync(join(root,'vendor/leaflet/leaflet.js')))run('vendor.mjs');
+if(!existsSync(join(root,'vendor/leaflet/leaflet.js'))||!existsSync(join(root,'vendor/pdfjs/pdf.min.mjs')))run('vendor.mjs');
 run('check.mjs');
 const swSrc=readFileSync(join(root,'sw.js'),'utf8'),A=precacheList(swSrc).filter(f=>f!=='./');
 rmSync(dist,{recursive:true,force:true});mkdirSync(dist,{recursive:true});
 for(const f of A){const to=join(dist,f);mkdirSync(dirname(to),{recursive:true});cpSync(join(root,f),to)}
-cpSync(join(root,'vendor/leaflet/LICENSE'),join(dist,'vendor/leaflet/LICENSE'));
+cpSync(join(root,'vendor/leaflet/LICENSE'),join(dist,'vendor/leaflet/LICENSE'));cpSync(join(root,'vendor/pdfjs/LICENSE'),join(dist,'vendor/pdfjs/LICENSE'));
 const sw=stampSw(root,swSrc);writeFileSync(join(dist,'sw.js'),sw);
 // Gegenprobe: alles, was der Service Worker vorlädt, liegt in dist/
 const miss=precacheList(sw).filter(f=>f!=='./'&&!existsSync(join(dist,f)));

@@ -23,6 +23,8 @@ Die Felder sind aus den Formularen und dem Code abgeleitet. Weitere Felder könn
 
 **Achtung, Namensgleichheit:** `placeId` bedeutet in `items`, `bookings`, `stations` den Verweis auf einen *lokalen* Ort (`places.id`), im Ort selbst dagegen die *externe* ID des Suchdienstes.
 
+**Rechnung einlesen (seit 6.1.0):** Der Ablauf braucht keine neuen Felder und keine Schema-Änderung. Er legt in einer Transaktion einen Ort (`kind` und `cat` „Unterkunft“, `src` „manual“), eine Buchung (`type` „Unterkunft“, `placeId` = lokale Orts-ID), deren automatische Plan-Einträge und ein Dokument (`bookingId`) an.
+
 ### Buchungssegmente (`bookings.segs[]`)
 `{id, from, to, dd, dt, ad, at, no}` – Abfahrtsort, Ziel, Abfahrt Datum/Zeit, Ankunft Datum/Zeit, Nummer (Flug, Zug …). Die Segment-`id` ist stabil; Dokumente verweisen mit `segId` darauf. Typen mit Segmenten: Flug, Zug, Bus, Fähre, Transfer.
 Pro Segment (und für Unterkunft/Mietwagen als Start und Rückgabe/Check-out) erzeugt die App Plan-Einträge (`items` mit `auto:true`, `bookingId`). Beim Speichern der Buchung werden sie aktualisiert, beim Löschen der Buchung entfernt.

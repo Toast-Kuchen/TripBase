@@ -3,7 +3,7 @@ import*as D from './db.js';
 import*as L from './lib.js';
 import{$,esc,httpUrl,fd,fdw,rows,S,cost,toast,form,pick,card,fab,route,saveFile,applyTheme}from './ui.js';
 import{planTab,addToPlan}from './plan.js';
-import{bookTab,BT,bookingForm}from './bookings.js';
+import{bookTab,BT,bookingForm,importInvoice}from './bookings.js';
 import{sheet,edit,taskForm,stationForm,infoForm,attachDoc,INFO_CATS}from './sheet.js';
 import{mapTab}from './map.js';
 import{searchPlace,photoUrl,backfill,coverPicker,coverCandidates,setCover}from './places.js';
@@ -52,6 +52,7 @@ async function tcClick(e){
  const c=e.target.closest('[data-c]');
  if(c){const[s,i]=c.dataset.c.split(':'),r=await D.get(s,i);r.done=c.checked;await D.put(s,r);return route()}
  if(e.target.closest('[data-fab]'))return add();
+ if(e.target.closest('[data-inv]'))return importInvoice(S.trip);
  const nd=e.target.closest('[data-nd]');if(nd){if(confirm('Notiz löschen?')){await D.del('notes',nd.dataset.nd);route()}return}
  const k=e.target.closest('[data-k]');if(!k||e.target.closest('a'))return;
  if(k.dataset.k==='note')return edit('note',await D.get('notes',k.dataset.id),S.trip);

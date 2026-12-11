@@ -1,6 +1,6 @@
 # Bekannte Einschränkungen und offene Punkte
 
-Stand: Version 6.0.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht Überprüftes, (B) Plattformgrenzen, (C) technische Grenzen der App und (D) bewusst nicht Umgesetztes.
+Stand: Version 6.1.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht Überprüftes, (B) Plattformgrenzen, (C) technische Grenzen der App und (D) bewusst nicht Umgesetztes.
 
 ## A. Nicht überprüft
 
@@ -10,7 +10,8 @@ Stand: Version 6.0.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht
 3. **Google-Places-Proxy nie gegen die echte Google-API getestet** (kein Schlüssel). Getestet sind Anfrageprüfung, Herkunftsprüfung, Fehlerbehandlung und Antwortumwandlung mit nachgebildeten Antworten (Unit-Tests). Die erste echte Suche nach der Einrichtung ist der eigentliche Test.
 4. **Keine Last-/Leistungsprüfung** mit sehr vielen Reisen, Einträgen oder großen Dokumenten. Alle Listen werden vollständig gerendert (keine Virtualisierung).
 5. **Barrierefreiheit** (VoiceOver, Kontraste, Fokusführung) wurde nicht systematisch geprüft. Grundlagen sind vorhanden (echte Buttons/Labels, `<dialog>`, Hell/Dunkel), mehr nicht.
-6. **Nur Deutsch.** Texte sind fest im Code; es gibt keine Sprachumschaltung. Das entspricht dem Auftrag („deutsche Oberfläche als erste Sprache“).
+6. **Rechnungen einlesen (6.1.0): nur mit erfundenen Rechnungen getestet.** Die PDFs der Tests stammen aus eigenen HTML-Vorlagen (mit Chromium als PDF gedruckt), nicht aus echten Hotelprogrammen oder Buchungsportalen. Echte Layouts können abweichen, die Erkennung ist eine Heuristik. Außerdem ist pdf.js (Legacy-Build, Worker als Modul) **nicht auf iPhone/Safari geprüft**; fällt das Einlesen dort aus, meldet die App das und lässt die Felder von Hand ausfüllen.
+7. **Nur Deutsch.** Texte sind fest im Code; es gibt keine Sprachumschaltung. Das entspricht dem Auftrag („deutsche Oberfläche als erste Sprache“).
 
 ## B. Plattformgrenzen (iOS/Browser), die keine App beheben kann
 
@@ -39,10 +40,11 @@ Stand: Version 6.0.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht
 14. **Updates der App** kommen beim nächsten Start nach dem Neuveröffentlichen an (neuer Cache). Eine aktive Sitzung wird nicht zwangsweise neu geladen.
 15. **Importierte Daten werden validiert, aber nicht inhaltlich bereinigt:** Ein manipuliertes Backup kann große oder unsinnige Texte enthalten. Weblinks aus Daten werden nur als `http(s)` ausgegeben; sonstiger Text wird escaped.
 16. **Kein Rechte-/Zugriffsschutz in der App** (keine PIN). Wer das entsperrte Gerät benutzt, sieht die Daten; Dokumente liegen unverschlüsselt im Browser-Speicher. Backups können mit Passwort geschützt werden.
+17. **Rechnung einlesen:** nur PDFs mit Textebene (kein Scan, kein Foto, keine OCR); nur die ersten sechs Seiten; Texte auf Deutsch und Englisch; Datumsangaben brauchen ein Jahr; je Rechnung eine Unterkunft. Beträge: größter Betrag der Gesamtzeile, bei mehreren Währungen entscheidet die Zeile. „Bezahlt“ wird nur aus Stichwörtern geraten. Name und Adresse stammen aus Briefkopf, Absenderzeile oder Fuß; die Anschrift des Gastes wird meist, aber nicht immer ausgeschlossen. Jede erkannte Angabe ist nur ein Vorschlag und muss geprüft werden. pdf.js macht die App um ca. 1,9 MB größer (liegt im Precache).
 
 ## D. Bewusst nicht umgesetzt (Version 2 und später laut Auftrag)
 
-- Import von Buchungsbestätigungen (E-Mail, PDF), OCR, automatische Extraktion
+- Import von Buchungsbestätigungen per E-Mail, OCR für Fotos und Scans, andere Buchungsarten als Unterkunft (PDF mit Text: seit 6.1.0, siehe C.17)
 - Offline-Karten, Offline-Routing, automatische Reisezeiten, Tagesrouten-Optimierung
 - Budgetplanung, Soll-Ist-Vergleich, detaillierte Ausgabenverwaltung, Teilen von Kosten
 - Bidirektionale Kalendersynchronisation

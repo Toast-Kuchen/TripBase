@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.0.0, Datenschema 3.
+Stand: Version 6.1.0, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -8,7 +8,7 @@ Der Auftrag nennt als Beispiel Vite und TypeScript. Der Auftraggeber hat sich au
 
 - Vanilla-JavaScript mit ES-Modulen, **kein Framework, kein TypeScript, kein Bundler**.
 - Die Dateien im Projektwurzelverzeichnis sind zugleich die ausgelieferten Dateien. Der „Build“ kopiert sie nach `dist/` und stempelt die Cache-Version (`scripts/build.mjs`).
-- Eine Laufzeit-Abhängigkeit: Leaflet 1.9.4 (lokal eingebunden unter `vendor/leaflet/`, kein CDN).
+- Zwei Laufzeit-Abhängigkeiten, beide lokal eingebunden und ohne CDN: Leaflet 1.9.4 (`vendor/leaflet/`) und seit 6.1.0 pdf.js 6.5.438 im Legacy-Build (`vendor/pdfjs/`, nur Hauptbibliothek und Worker). pdf.js wird erst beim ersten Einlesen einer Rechnung nachgeladen (dynamischer Import) und liegt im Precache, funktioniert also offline.
 - Der frühere Einzeldatei-Code wurde in Module zerlegt, damit Fachlogik und Oberfläche getrennt testbar sind.
 
 Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die Fachlogik, bei `npm run check` (Syntax, Imports, Precache-Liste) und bei den Browser-Tests.
@@ -38,7 +38,8 @@ Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die 
 | `backup.js` | Backup-Format, optionale Verschlüsselung, Prüfung (`checkBackup`), Einlesen älterer JSON-Backups |
 | `app.js` | Router, Startseite, Kalender, Start (`boot`) |
 | `tabs.js` | Reiseansicht mit allen Reitern |
-| `plan.js`, `bookings.js` | Reiseplan (kompakt/Timeline) und Buchungen mit Segmenten; Buchungen erzeugen verknüpfte Plan-Einträge |
+| `plan.js`, `bookings.js` | Reiseplan (kompakt/Timeline) und Buchungen mit Segmenten; Buchungen erzeugen verknüpfte Plan-Einträge. `bookings.js` enthält auch den Ablauf „Rechnung einlesen“ |
+| `invoice.js` | Rein (kein DOM, kein IndexedDB, läuft in Node): setzt PDF-Textteile zu Zeilen zusammen und erkennt aus dem Rechnungstext Name, Adresse, Check-in/-out mit Uhrzeit, Gesamtbetrag mit Währung, Nummer, Zahlstatus, Telefon und Website der Unterkunft |
 | `places.js`, `map.js` | Ortssuche (Photon/Overpass, optional Google-Proxy), Fotos, Titelbilder; Leaflet-Karte |
 | `sheet.js` | Detailansicht, Bearbeiten, Löschen **mit Aufräumen** abhängiger Verweise, Dokumentanhänge |
 | `settings.js` | Einstellungen, Backup erstellen/prüfen/wiederherstellen, Beispieldaten |
@@ -99,3 +100,12 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 - **Eigene ZIP-Implementierung**: kleine Abhängigkeitsliste, bekannte Grenzen (kein ZIP64) und Tests.
 - **Wall-Clock-Zeiten**: Eine Reiseplanung arbeitet mit Orts­zeiten; Zeitzonenlogik wäre Fehlerquelle ohne Nutzen für den MVP.
 - **Karte ohne Offline-Kacheln**: Die Nutzungsbedingungen der OSM-Kachelserver verbieten Massen-Download; echte Offline-Karten gehören zu Version 2 (eigene Quelle nötig).
+
+## Ablauf „Rechnung einer Unterkunft einlesen“ (seit 6.1.0)
+
+1. Buchungen → Knopf „Rechnung einlesen (PDF)“. Die Dateiauswahl startet direkt aus dem Tippen (Safari verlangt das).
+2. `pdfText` (`bookings.js`) lädt pdf.js lokal, liest die ersten sechs Seiten und liefert Textteile mit Position. `layoutText` (`invoice.js`) macht daraus Zeilen, Spalten werden durch Tabulator getrennt.
+3. `parseInvoice` erkennt die Felder. Es ist eine **Heuristik** für typische deutsche und englische Rechnungen und Bestätigungen, keine KI und keine Garantie.
+4. Der Prüfdialog zeigt alle Felder vorbefüllt und nennt, was nicht erkannt wurde. Rahmendaten (Check-in/-out, Name, Preis …) werden hier vom Nutzer ergänzt oder korrigiert. Liest sich das PDF nicht (Scan, defekte Datei), bleiben die Felder leer, und das PDF wird trotzdem gespeichert.
+5. Beim Speichern entstehen **in einer Transaktion** (`db.putAll`): der Ort (Art „Unterkunft“; ein vorhandener Ort mit gleichem Namen oder gleicher Adresse wird wiederverwendet), die Buchung (Art „Unterkunft“, mit `placeId`), die automatischen Plan-Einträge (`mkItems`) und das Dokument. Eine schon vorhandene Buchung (gleiche Nummer oder gleicher Name am gleichen Check-in) führt zu einer Rückfrage.
+6. Die Position des Ortes wird danach wie bei jedem Ort online nachgeholt (`backfill`). Dabei gehen nur Name und Adresse hinaus, nie Rechnung, Preis oder Nummer.

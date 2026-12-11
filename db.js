@@ -77,6 +77,9 @@ const multi=(m,f)=>open().then(db=>new Promise((res,rej)=>{let done=false;
  try{f(s=>t.objectStore(s))}catch(e){try{t.abort()}catch{}done=true;report(e);return rej(e)}
  t.oncomplete=()=>{done=true;res()};t.onerror=fail;t.onabort=fail}));
 
+// Schreibt Datensätze mehrerer Stores in EINER Transaktion (ganz oder gar nicht). list = [[store,datensatz],…]; fehlende IDs werden vergeben.
+export const putAll=list=>multi('readwrite',S=>{for(const[s,r]of list){r.id||(r.id=uid());S(s).put(r)}});
+
 // Löscht eine Reise samt aller zugehörigen Datensätze atomar.
 export const deleteTrip=id=>multi('readwrite',S=>{
  for(const s of TRIP_STORES){const o=S(s);o.index('tripId').openKeyCursor(IDBKeyRange.only(id)).onsuccess=e=>{const c=e.target.result;if(c){o.delete(c.primaryKey);c.continue()}}}

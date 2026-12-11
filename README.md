@@ -1,10 +1,10 @@
 # Reiseplaner – persönliche Reiseplanungs-App (PWA, iPhone-first)
 
-Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chronologischer Reiseplan mit Timeline, Buchungen mit Segmenten, Orte (Suche, Ideen, Favoriten), Karte, Dokumente, wichtige Informationen, Kosten mit Währungen, Wetter, Kalender, Aufgaben, Packlisten, Erinnerungen, Backup/Wiederherstellung und PDF-Export.
+Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chronologischer Reiseplan mit Timeline, Buchungen mit Segmenten, Rechnungen von Unterkünften als PDF einlesen (auf dem Gerät), Orte (Suche, Ideen, Favoriten), Karte, Dokumente, wichtige Informationen, Kosten mit Währungen, Wetter, Kalender, Aufgaben, Packlisten, Erinnerungen, Backup/Wiederherstellung und PDF-Export.
 
 **Alle Daten liegen lokal im Browser (IndexedDB) auf deinem Gerät.** Es gibt kein Benutzerkonto, keinen Server und keine Cloud. Deshalb sind regelmäßige Backups wichtig (siehe [Backup und Wiederherstellung](#backup-und-wiederherstellung)).
 
-Stand: Version 6.0.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte. Kein Framework, kein TypeScript, kein Bundler.
+Stand: Version 6.1.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs. Kein Framework, kein TypeScript, kein Bundler.
 
 > Wichtig vorab: Die App wurde in einer Linux-Umgebung mit Chrome getestet (Unit- und End-to-End-Tests, siehe `docs/TESTBERICHT.md`). **Ein Test auf echtem iPhone-Safari steht noch aus.** Bitte nach der Installation die Checkliste unter [iPhone-Test](#iphone-test-checkliste) durchgehen.
 
@@ -42,9 +42,9 @@ Die App selbst braucht **keinen** API-Schlüssel.
 npm ci
 ```
 
-`npm ci` installiert exakt die Versionen aus `package-lock.json` (Laufzeit: Leaflet 1.9.4; Entwicklung: fake-indexeddb, playwright-core). Playwright lädt dabei **keine** Browser herunter, es wird dein installiertes Chrome verwendet.
+`npm ci` installiert exakt die Versionen aus `package-lock.json` (Laufzeit: Leaflet 1.9.4 und pdf.js 6.5.438; Entwicklung: fake-indexeddb, playwright-core). Playwright lädt dabei **keine** Browser herunter, es wird dein installiertes Chrome verwendet.
 
-Leaflet wird nach `vendor/leaflet/` kopiert, damit die App ohne CDN und offline läuft. Der Ordner liegt bereits im Projekt. Willst du ihn neu erzeugen: `npm run vendor`.
+Leaflet und pdf.js (Legacy-Build für ältere Safari-Versionen, nur Hauptbibliothek und Worker) werden nach `vendor/leaflet/` bzw. `vendor/pdfjs/` kopiert, damit die App ohne CDN und offline läuft. Die Ordner liegen bereits im Projekt. Willst du sie neu erzeugen: `npm run vendor`. Die Datei `.npmrc` (`omit=optional`) verhindert, dass pdf.js ein natives Canvas-Paket mitinstalliert, das nur für Node gedacht ist und hier nicht gebraucht wird.
 
 ## Lokale Konfiguration
 
@@ -71,8 +71,8 @@ Kein Server nötig für reine Syntaxprüfung: `npm run check`.
 
 ```bash
 npm run check       # Syntax, Imports, Precache-Liste, Versionsabgleich, Secret-Scan
-npm test            # 38 Unit-Tests (Node, ohne Browser): Fachlogik, ZIP, Backup, Datenbank/Migrationen, Proxy
-npm run test:e2e    # 43 End-to-End-Tests in echtem Chrome (ca. 1 Minute)
+npm test            # 57 Unit-Tests (Node, ohne Browser): Fachlogik, ZIP, Backup, Datenbank/Migrationen, Proxy
+npm run test:e2e    # 50 End-to-End-Tests in echtem Chrome (ca. 1 Minute)
 npm run verify      # check + test + build
 ```
 
@@ -128,6 +128,7 @@ Das war in dieser Umgebung nicht möglich. Bitte einmal prüfen:
 - [ ] Flugmodus an, App neu starten: Reisen, Plan, Dokumente und Infos sind da
 - [ ] Reise anlegen, Ort suchen, einplanen; Buchung mit zwei Segmenten
 - [ ] PDF/Foto als Dokument anhängen und im Flugmodus öffnen
+- [ ] Buchungen → „Rechnung einlesen (PDF)“: Rechnung wählen, Felder prüfen, speichern; danach auch im Flugmodus wiederholen (pdf.js und sein Worker laufen auf Safari noch ungetestet)
 - [ ] Backup erstellen (Teilen-Dialog → „In Dateien sichern“) und mit einer zweiten Installation wiederherstellen
 - [ ] Karte (online), Wetter, Kurse
 - [ ] Hell/Dunkel, Tastatur verdeckt keine Eingabefelder, Dialoge lassen sich bedienen
@@ -153,7 +154,7 @@ Inhalt: alle Reisen, Stationen, Plan-Einträge, Buchungen samt Segmenten, Orte, 
 
 ## Externe APIs und ihre Konfiguration
 
-Die App kontaktiert nur diese Dienste, und nur online. Gesendet werden ausschließlich Suchbegriffe, Orts-/Stationsnamen, Koordinaten oder Währungscodes, **nie** Buchungen, Dokumente, Notizen, Infos oder Preise. Ohne Internet funktioniert alles Gespeicherte weiter.
+Die App kontaktiert nur diese Dienste, und nur online. Gesendet werden ausschließlich Suchbegriffe, Orts-/Stationsnamen, Koordinaten oder Währungscodes, **nie** Buchungen, Dokumente, Notizen, Infos oder Preise. Rechnungen werden nur auf dem Gerät gelesen; für die Position der Unterkunft werden anschließend ihr Name und ihre Adresse wie bei jedem Ort gesucht. Ohne Internet funktioniert alles Gespeicherte weiter.
 
 | Dienst | Zweck | Gesendet | Schlüssel? | Hinweise |
 |---|---|---|---|---|
@@ -193,7 +194,8 @@ index.html, manifest.webmanifest, sw.js, style.css, icon-*.png   PWA-Hülle
 app.js          Einstiegspunkt: Router, Startseite, Kalender, Start
 tabs.js         Reise-Ansicht und Reiter (Übersicht, Orte, Infos, Aufgaben, Packliste, Notizen, Kosten …)
 plan.js         Reiseplan (kompakt/Timeline, Stationsgruppen) und Plan-Formular
-bookings.js     Buchungen mit Segmenten, Erzeugung der Plan-Einträge
+bookings.js     Buchungen mit Segmenten, Erzeugung der Plan-Einträge, Rechnung einlesen (PDF lesen, Prüfdialog, Speichern)
+invoice.js      reine Erkennung von Unterkunft, Adresse, Daten, Betrag und Nummer aus dem Rechnungstext
 places.js       Ortssuche (OSM/Google), Fotos, Titelbild-Auswahl
 map.js          Karte (Leaflet)
 sheet.js        Detailansichten, Bearbeiten/Löschen mit Aufräumen, Dokumente
@@ -208,6 +210,7 @@ zip.js          ZIP lesen/schreiben (ohne Bibliothek)
 backup.js       Backup-Format, Verschlüsselung, Prüfung
 worker.js, wrangler.toml, .env.example   optionaler Google-Proxy
 vendor/leaflet/ Leaflet 1.9.4 (BSD-2-Clause, Lizenz liegt bei)
+vendor/pdfjs/   pdf.js 6.5.438, Legacy-Build (Apache-2.0, Lizenz liegt bei)
 scripts/        dev.mjs, build.mjs, check.mjs, vendor.mjs, test.mjs, sw-stamp.mjs
 tests/unit/     Unit-Tests (Node)       tests/e2e/   Browser-Tests (Chrome)
 docs/           Architektur, Datenmodell, Einschränkungen, Testbericht, Anforderungsabdeckung
@@ -230,7 +233,7 @@ Die vollständige Liste mit Begründungen steht in [`docs/EINSCHRAENKUNGEN.md`](
 
 ## Nicht umgesetzt (Version 2 und später)
 
-Bewusst **nicht** Teil des MVP und nicht implementiert: Import von Buchungsbestätigungen/OCR, Offline-Karten und Routing, automatische Reisezeitberechnung, Budgetplanung/Soll-Ist, bidirektionale Kalendersynchronisation, Mehrgeräte-Sync, Konten/Zusammenarbeit, echte Push-Benachrichtigungen über einen Server, Optimierung von Tagesrouten. Details: `docs/EINSCHRAENKUNGEN.md`.
+Bewusst **nicht** Teil des MVP und nicht implementiert: Import von Buchungsbestätigungen per E-Mail, Texterkennung (OCR) für Fotos und Scans (Rechnungen als PDF mit Text werden seit 6.1.0 gelesen), Offline-Karten und Routing, automatische Reisezeitberechnung, Budgetplanung/Soll-Ist, bidirektionale Kalendersynchronisation, Mehrgeräte-Sync, Konten/Zusammenarbeit, echte Push-Benachrichtigungen über einen Server, Optimierung von Tagesrouten. Details: `docs/EINSCHRAENKUNGEN.md`.
 
 ## Weitere Dokumentation
 
@@ -242,4 +245,4 @@ Bewusst **nicht** Teil des MVP und nicht implementiert: Import von Buchungsbest�
 
 ## Lizenzen
 
-Leaflet: BSD-2-Clause (`vendor/leaflet/LICENSE`). Kartendaten und Ortssuche: © OpenStreetMap-Mitwirkende (ODbL). Fotos aus Wikimedia Commons stehen unter den jeweiligen Lizenzen (Link zur Quelle in der App). Für den Code dieses Projekts ist keine Lizenz festgelegt; Rechte und Nutzung liegen beim Auftraggeber.
+Leaflet: BSD-2-Clause (`vendor/leaflet/LICENSE`). pdf.js: Apache-2.0 (`vendor/pdfjs/LICENSE`). Kartendaten und Ortssuche: © OpenStreetMap-Mitwirkende (ODbL). Fotos aus Wikimedia Commons stehen unter den jeweiligen Lizenzen (Link zur Quelle in der App). Für den Code dieses Projekts ist keine Lizenz festgelegt; Rechte und Nutzung liegen beim Auftraggeber.

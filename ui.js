@@ -46,12 +46,13 @@ export const optList=(list,none)=>[['',none],...list.map(x=>[x.id,x.name||x.titl
 const segHtml=(s,rg)=>`<div class="seg card"><input type="hidden" name="si" value="${esc(s.id||'')}"><div class="fg"><label>Von<input name="sf" value="${esc(s.from||'')}"></label><label>Nach<input name="sto" value="${esc(s.to||'')}"></label></div><div class="fg"><label>Abflug/Abfahrt am<input type="date" name="sd"${rg} value="${s.date||''}"></label><label>Uhrzeit<input type="time" name="sz" value="${s.time||''}"></label></div><div class="fg"><label>Ankunft am<input type="date" name="se"${rg} value="${s.endDate||''}"></label><label>Uhrzeit<input type="time" name="sy" value="${s.end||''}"></label></div><label>Nummer (z. B. Flugnummer)<input name="sn" value="${esc(s.nr||'')}"></label><button type="button" data-rm>Segment entfernen</button></div>`;
 
 /** Allgemeines Formular im Dialog. Gibt das geänderte Objekt zurück oder null bei Abbruch.
- *  Felder: {k,l,t:'text|date|time|number|select|textarea|checkbox|segs|password',r:pflicht,h:halbe Breite,o:Optionen}.
+ *  Felder: {k,l,t:'text|date|time|number|select|textarea|checkbox|segs|password|info',r:pflicht,h:halbe Breite,o:Optionen}; info zeigt nur den Text l.
  *  Sonderwerte im Objekt: __t = Reise (Datumsgrenzen), __d = Standarddatum. */
 export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
  const d=$(el),fl=fields.filter(Boolean),trip=v.__t||null,rg=trip?` min="${trip.start}" max="${trip.end}"`:'';
  const field=f=>{
   const x=v[f.k]??'',n=`name="${f.k}"${f.r?' required':''}`;
+  if(f.t==='info')return`<p class="mut" style="white-space:pre-wrap">${esc(f.l)}</p>`;
   if(f.t==='segs'){const sg=v.segs?.length?v.segs:[{date:v.__d}];return`<div id="segs">${sg.map(s=>segHtml(s,rg)).join('')}</div><button type="button" id="sa">+ Segment hinzufügen</button>`}
   let inp;
   if(f.t==='select')inp=`<select ${n}>${f.o.map(o=>{const[a,b]=Array.isArray(o)?o:[o,o];return`<option value="${esc(a)}"${String(a)===String(x)?' selected':''}>${esc(b)}</option>`}).join('')}</select>`;
@@ -68,6 +69,7 @@ export function form(title,fields,v={},el='#dlg'){return new Promise(res=>{
  d.onclose=()=>{d.onclose=null;if(d.returnValue!=='ok')return res(null);
   const m=new FormData(d.querySelector('form')),o={...v};delete o.__d;delete o.__t;
   for(const f of fl){
+   if(f.t==='info')continue;
    if(f.t==='segs'){const g=k=>m.getAll(k);
     o.segs=g('sf').map((_,i)=>({id:g('si')[i]||D.uid(),from:g('sf')[i],to:g('sto')[i],date:g('sd')[i],time:g('sz')[i],endDate:g('se')[i],end:g('sy')[i],nr:g('sn')[i]})).filter(s=>s.from||s.to||s.date);continue}
    o[f.k]=f.t==='checkbox'?m.has(f.k):f.t==='number'?(m.get(f.k)===''?null:+m.get(f.k)):m.get(f.k)}

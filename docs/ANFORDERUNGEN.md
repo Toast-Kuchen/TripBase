@@ -43,9 +43,15 @@ Alle Browser-Tests laufen in Chrome mit nachgebildeten externen Diensten; **nich
 | 10.2 | App-Importformat für einzelne Reise | ja, getestet | Test: Einzel-Reise-ZIP lässt sich importieren |
 | 10.3 | Vollständiges Backup | ja, getestet | siehe 4.19 |
 
+## Erweiterungen nach dem Auftrag (ab 6.1.0)
+
+| § | Anforderung | Status | Anmerkung |
+|---|---|---|---|
+| E1 | Rechnung/Bestätigung einer Unterkunft (PDF mit Text) einlesen und als Ort, Buchung, Plan-Einträge und Dokument ablegen (Erweiterung 6.1.0, Wunsch des Nutzers) | ja, getestet, mit Einschränkungen | `invoice.js`, `bookings.js`. Unit-Tests mit erfundenen Rechnungen; Browser-Tests mit echten, in Chromium erzeugten PDFs (offline, Duplikat, Scan, defektes PDF, Datum außerhalb der Reise, Datenschutz der gesendeten Anfragen). Fotos/Scans werden **nicht** gelesen, siehe `EINSCHRAENKUNGEN.md` |
+
 ## Nicht umgesetzt (Abschnitte 8 und 9)
 
-Version 2 und spätere Ausbaustufen sind nicht Teil des MVP und **nicht implementiert**: Import von Buchungsbestätigungen/OCR, Offline-Karten und Routing, erweiterte Planung, Budget, erweiterte Datenübernahme.
+Version 2 und spätere Ausbaustufen sind nicht Teil des MVP und **nicht implementiert**: Import von Buchungsbestätigungen per E-Mail, Texterkennung (OCR) für Fotos und Scans (PDF mit Text seit 6.1.0, siehe 11.1), Offline-Karten und Routing, erweiterte Planung, Budget, erweiterte Datenübernahme.
 
 ## Abnahmekriterien (Abschnitt 11)
 
