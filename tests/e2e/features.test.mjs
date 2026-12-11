@@ -30,7 +30,7 @@ describe('Funktionen auf Beispieldaten',()=>{
   await fill(page,{type:'Zug',date:`${Y}-02-08`});await submit(page);await settle(page);
   ok(!(await txt()).includes('Ideen (ohne Datum)'),'Idee ist jetzt im Tagesplan');
   // Eintrag mit Datum, aber ohne Uhrzeit
-  await page.click('[data-fab]');await page.click('#dlg2[open] .opt >> nth=2');await page.waitForSelector('#dlg[open] [name=title]');
+  await page.click('[data-fab]');await page.waitForSelector('#dlg[open] [name=title]');
   await fill(page,{title:'Massage am Nachmittag',date:`${Y}-02-09`});await submit(page);await settle(page);
   ok((await txt()).includes('Massage am Nachmittag'),'Eintrag ohne Uhrzeit im Kompaktplan');
   await page.click('[data-pv=t]');await settle(page);

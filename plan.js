@@ -1,9 +1,8 @@
 // Reiseplan: chronologische Tagesansicht (kompakt), Timeline, Gruppierung nach Stationen, Plan-Einträge.
 import*as D from './db.js';
 import*as L from './lib.js';
-import{esc,fd,fdw,rows,toast,form,pick,card,fab,placeOpts,optList,route,ic,sum}from './ui.js';
+import{esc,fd,fdw,rows,form,card,fab,placeOpts,optList,route,ic,sum}from './ui.js';
 import{badgeIc}from './icons.js';
-import{searchPlace}from './places.js';
 
 export const IT=['Aktivität','Restaurant','Reservierung','Ticket','Transfer','Flug','Zug','Bus','Mietwagen','Fähre','Unterkunft','Idee','Hinweis','Sonstiges'];
 export const guessType=p=>{const c=(p.cat||'').toLowerCase();return/restaurant|café|cafe|bar|essen/.test(c)?'Restaurant':/hotel|unterkunft/.test(c)?'Unterkunft':'Aktivität'};
@@ -41,18 +40,13 @@ export async function itemForm(t,r={},place){
  const[pls,st,bks]=await Promise.all(['places','stations','bookings'].map(s=>rows(s,t.id))),nw=!r.id;
  const base=nw?{tripId:t.id,date:t.start,type:place?guessType(place):'Aktivität',placeId:place?.id,title:place?.title,...r}:{...r,type:r.type==='Sehenswürdigkeit'?'Aktivität':r.type};
  const o=await form(nw?'Neuer Plan-Eintrag':'Eintrag bearbeiten',[
-  {k:'placeId',l:'Ort (optional)',t:'select',o:placeOpts(pls)},{k:'title',l:'Titel',r:1},{k:'type',l:'Art',t:'select',o:IT},
-  {k:'date',l:'Datum',t:'date',h:1},{k:'time',l:'Beginn',t:'time',h:1},{k:'endDate',l:'Ende am',t:'date',h:1},{k:'end',l:'Ende um',t:'time',h:1},
+  {k:'title',l:'Titel',r:1},{k:'placeId',l:'Ort (optional)',t:'select',o:placeOpts(pls)},{k:'type',l:'Art',t:'select',o:IT},
+  {k:'date',l:'Datum (leer = Idee)',t:'date',h:1},{k:'time',l:'Beginn',t:'time',h:1},{k:'endDate',l:'Ende am',t:'date',h:1},{k:'end',l:'Ende um',t:'time',h:1},
   {k:'dur',l:'Dauer in Min. (z. B. für Transfers)',t:'number'},
   {k:'stationId',l:'Station (optional)',t:'select',o:optList(L.sortStations(st),'— automatisch nach Datum —')},
   {k:'bookingId',l:'Verknüpfte Buchung (optional)',t:'select',o:optList(bks,'— keine —')},
   {k:'remind',l:'Erinnerung',t:'select',o:L.REMIND_OPTS}],{...base,__t:t});
  if(o)await D.put('items',o)}
 
-/** Menü hinter dem Plus im Plan. */
-export async function addToPlan(t){
- const i=await pick('Zum Plan hinzufügen',['Ort suchen und einplanen','Aus gespeicherten Orten','Eintrag ohne Ort','Idee ohne Datum notieren'],['search','pin','flag','bulb']);
- if(i===0){const p=await searchPlace(t);if(p)await itemForm(t,{},p)}
- else if(i===1){const pl=await rows('places',t.id);if(!pl.length)return toast('Noch keine Orte gespeichert.');const j=await pick('Ort wählen',pl.map(p=>p.title));if(j!=null)await itemForm(t,{},pl[j])}
- else if(i===2)await itemForm(t);
- else if(i===3)await itemForm(t,{type:'Idee',date:''})}
+/** Plus im Plan: gleich das Formular. Ort optional (suchen, aus gespeicherten wählen oder weglassen), Datum leer = Idee. */
+export const addToPlan=t=>itemForm(t)

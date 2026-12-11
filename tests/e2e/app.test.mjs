@@ -64,12 +64,30 @@ describe('Reiseplaner im Browser',()=>{
   ok((await txt()).includes('Wat Pho'));
   const pl=await dbAll(page,'places');assert.equal(pl.length,1);assert.equal(pl[0].src,'osm');ok(pl[0].lat>13&&pl[0].lat<14)});
 
+ it('Plan: Plus öffnet das Formular; Ort lässt sich dort suchen, ohne Ort geht es auch; Datum leer = Idee',async()=>{
+  await tab('items');await page.click('[data-fab]');await page.waitForSelector('#dlg[open] [name=title]');
+  assert.equal(await page.locator('#dlg2[open]').count(),0,'kein Vorab-Menü');
+  assert.match(await page.locator('#dlg h2').innerText(),/^Neuer/);
+  assert.match(await page.locator('#dlg label:has([name=date])').innerText(),/leer = Idee/);
+  const n0=(await dbAll(page,'places')).length;
+  await page.selectOption('#dlg [name=placeId]','__s');                  // Ort suchen mitten im Formular
+  await page.waitForSelector('#sq');await page.fill('#sq','Wat Pho');await page.click('#sg');
+  await page.waitForSelector('#sr .opt');await page.click('#sr .opt');
+  await page.waitForFunction(()=>document.querySelector('#dlg[open] [name=placeId]')?.value&&document.querySelector('#dlg[open] [name=placeId]').value!=='__s');
+  assert.equal(await page.inputValue('#dlg [name=title]'),'Wat Pho','Titel kommt vom Ort');
+  await fill(page,{date:''});await submit(page);await settle(page);
+  const pl=await dbAll(page,'places'),it=(await dbAll(page,'items')).find(i=>i.title==='Wat Pho'&&!i.date);
+  ok(pl.length>=n0&&pl.length<=n0+1,'Ort ist gespeichert (oder war schon da)');ok(it&&it.placeId===pl.find(p=>p.title==='Wat Pho').id,'Idee ohne Datum mit Ort gespeichert');
+  await page.click('[data-fab]');await page.waitForSelector('#dlg[open] [name=title]');   // und ganz ohne Ort
+  await fill(page,{title:'Nur ein Gedanke',date:''});await submit(page);await settle(page);
+  const it2=(await dbAll(page,'items')).find(i=>i.title==='Nur ein Gedanke');ok(it2&&!it2.placeId&&!it2.date);
+  assert.equal((await dbAll(page,'places')).length,pl.length,'ohne Ort wird kein Ort gespeichert')});
+
  it('Plan: Überschneidung, Timeline mit freien Zeitfenstern',async()=>{
-  await tab('items');await page.click('[data-fab]');
-  await page.click('#dlg2[open] .opt >> nth=2');                      // Eintrag ohne Ort
-  await page.waitForSelector('#dlg[open] [name=title]');
+  await tab('items');await page.click('[data-fab]');                  // Plus öffnet gleich das Formular
+  await page.waitForSelector('#dlg[open] [name=title]');assert.equal(await page.locator('#dlg2[open]').count(),0,'kein Vorab-Menü');
   await fill(page,{title:'Bootstour',date:addDays(START,2),time:'10:30',end:'12:30'});await submit(page);
-  await page.click('[data-fab]');await page.click('#dlg2[open] .opt >> nth=2');
+  await page.click('[data-fab]');
   await page.waitForSelector('#dlg[open] [name=title]');
   await fill(page,{title:'Abendessen',type:'Restaurant',date:addDays(START,2),time:'19:30',dur:90});await submit(page);
   await tab('items');
