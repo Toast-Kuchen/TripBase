@@ -1,6 +1,7 @@
 // Texterkennung auf dem Gerät: Bild laden, drehen/zuschneiden/geradestellen (Leinwand), aufbereiten (imgprep.js) und mit Tesseract.js lesen.
 // Alles läuft lokal (vendor/tesseract/, im Precache); es wird nichts an einen Dienst gesendet. Tesseract bekommt immer ausdrücklich lokale Pfade, sonst lädt es von einem CDN.
 import*as P from './imgprep.js';
+import{docText}from './invoice.js';
 
 const MAXE=2600,url=f=>new URL('vendor/tesseract/'+f,import.meta.url).href;
 const SIMD=Uint8Array.of(0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11);
@@ -54,7 +55,9 @@ async function start(log){
 /** Ein Tesseract-Lauf: gibt Text, mittlere Sicherheit und die Zahl sicher erkannter Wörter zurück. */
 async function run(w,c){
  const r=(await w.recognize(await blob(c),{},{text:true,blocks:true})).data,words=(r.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words)));
- return{text:r.text||'',conf:r.confidence||0,good:words.filter(x=>x.confidence>=75&&/\p{L}{2,}|\d{2,}/u.test(x.text)).length}}
+ // Wortkästen als Textteile (y nach oben wie im PDF): daraus entstehen Zeilen mit Spalten und die Spaltenblöcke
+ const parts=words.filter(x=>x.confidence>=0&&x.bbox&&String(x.text).trim()).map(x=>({str:x.text,x:x.bbox.x0,y:-(x.bbox.y0+x.bbox.y1)/2,w:x.bbox.x1-x.bbox.x0,h:x.bbox.y1-x.bbox.y0,c:Math.round(x.confidence)}));
+ return{text:r.text||'',parts,conf:r.confidence||0,good:words.filter(x=>x.confidence>=75&&/\p{L}{2,}|\d{2,}/u.test(x.text)).length}}
 
 /** Bild lesen: Ausrichtung prüfen (quer/auf dem Kopf), aufbereiten, Text erkennen.
  *  src: Bild/Leinwand; opt: {k: Drehung in 90°-Schritten, crop: Ausschnitt in Bruchteilen, onProgress(Text, 0–1), signal: AbortSignal}.
@@ -81,7 +84,7 @@ export async function readImage(src,{k=0,crop=null,onProgress,signal}={}){
   if(r.good<8){
    const r2=await run(w,prepare(src,{k:kk+2,crop,skew:0,max:1600}));chk();
    if(r2.good>r.good+3){kk+=2;retried=true;r=await run(w,prepare(src,{k:kk,crop,skew:sk}));chk()}}
-  return{text:r.text,conf:r.conf,good:r.good,k:((kk%4)+4)%4,skew:sk,sharp:a.sharp,retried}
+  return{text:r.parts.length>=3?docText([r.parts]):r.text,parts:r.parts,conf:r.conf,good:r.good,k:((kk%4)+4)%4,skew:sk,sharp:a.sharp,retried}
  }finally{try{await w?.terminate()}catch{}}}
 
 export{done as ABORT};
