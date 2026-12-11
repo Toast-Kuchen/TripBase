@@ -1,6 +1,6 @@
 {
   "name": "reiseplaner",
-  "version": "6.2.0",
+  "version": "6.3.0",
   "private": true,
   "type": "module",
   "description": "Persönlicher Reiseplaner als offline-fähige PWA (iPhone-first, lokale Daten)",

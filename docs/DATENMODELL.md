@@ -17,16 +17,16 @@ Die Felder sind aus den Formularen und dem Code abgeleitet. Weitere Felder könn
 | `tasks` | Aufgabe | `tripId`, `title`, `due`, `done`, `remind`, `bookingId`, `stationId` |
 | `packing` | Packstück | `tripId`, `title`, `cat`, `done` |
 | `infos` | Wichtige Information | `tripId`, `title`, `cat`, `text`, `docId`, `fav` |
-| `docs` | Dokument (PDF/Bild) | `tripId`, `name`, `type`, `blob` (Datei), `bookingId`, `segId` |
+| `docs` | Dokument (PDF/Bild) | `tripId`, `name`, `type`, `blob` (Datei), `bookingId`, `segId`; optional (seit 6.3.0, ohne Schema-Änderung): `kind` (Art, z. B. Rechnung, Buchungsbestätigung, Ticket), `date` (Datum des Dokuments), `text` (erkannter Text, höchstens 20000 Zeichen, durchsuchbar) |
 | `notes` | Notiz | `tripId`, `text`, `refType`, `refId` (Bezug auf Eintrag/Buchung/Ort/…), `created` |
 | `settings` | Schlüssel-Wert (`{id, v}`) | siehe unten |
 
 **Achtung, Namensgleichheit:** `placeId` bedeutet in `items`, `bookings`, `stations` den Verweis auf einen *lokalen* Ort (`places.id`), im Ort selbst dagegen die *externe* ID des Suchdienstes.
 
-**Rechnung einlesen (seit 6.1.0):** Der Ablauf braucht keine neuen Felder und keine Schema-Änderung. Er legt in einer Transaktion einen Ort (`kind` und `cat` „Unterkunft“, `src` „manual“), eine Buchung (`type` „Unterkunft“, `placeId` = lokale Orts-ID), deren automatische Plan-Einträge und ein Dokument (`bookingId`) an.
+**Dokument einlesen (seit 6.1.0 als „Rechnung einlesen“, seit 6.3.0 für mehrere Arten):** Der Ablauf braucht keine Schema-Änderung; die optionalen Dokumentfelder `kind`, `date` und `text` haben keinen Index, ältere Dokumente und Backups ohne sie bleiben gültig. Er legt in einer Transaktion je nach Art an: bei einer Unterkunft einen Ort (`kind` und `cat` „Unterkunft“, `src` „manual“), eine Buchung (`type` „Unterkunft“, `placeId` = lokale Orts-ID), deren automatische Plan-Einträge und ein Dokument (`bookingId`); bei Flug, Zug, Mietwagen oder Ticket die Buchung (Flug/Zug mit Segmenten), die Plan-Einträge und das Dokument; bei einem sonstigen Dokument nur das Dokument.
 
 ### Buchungssegmente (`bookings.segs[]`)
-`{id, from, to, dd, dt, ad, at, no}` – Abfahrtsort, Ziel, Abfahrt Datum/Zeit, Ankunft Datum/Zeit, Nummer (Flug, Zug …). Die Segment-`id` ist stabil; Dokumente verweisen mit `segId` darauf. Typen mit Segmenten: Flug, Zug, Bus, Fähre, Transfer.
+`{id, from, to, date, time, endDate, end, nr}` – Abfahrtsort, Ziel, Abfahrt Datum/Zeit, Ankunft Datum/Zeit, Nummer (Flug, Zug …). Die Segment-`id` ist stabil; Dokumente verweisen mit `segId` darauf. Typen mit Segmenten: Flug, Zug, Bus, Fähre, Transfer.
 Pro Segment (und für Unterkunft/Mietwagen als Start und Rückgabe/Check-out) erzeugt die App Plan-Einträge (`items` mit `auto:true`, `bookingId`). Beim Speichern der Buchung werden sie aktualisiert, beim Löschen der Buchung entfernt.
 
 ### Einstellungen (`settings`)

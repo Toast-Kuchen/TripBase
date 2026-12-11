@@ -12,6 +12,9 @@ export const BT=['Flug','Zug','Bus','Mietwagen','Fähre','Transfer','Unterkunft'
 export const bdate=b=>b.date||b.segs?.[0]?.date||'';
 const ITEM_TYPE={Restaurantreservierung:'Restaurant','Sonstige Buchung':'Sonstiges',Eintrittskarte:'Ticket'};
 
+/** Titel einer Flug-/Zugbuchung; Hin- und Rückreise zum selben Ort als „A ⇄ B“. */
+const segTitle=(type,g)=>!g.length?type:g.length>1&&g[0].from&&g[0].to&&g[0].from===g.at(-1).to?`${type}: ${g[0].from} ⇄ ${g[0].to}`:`${type}: ${g[0].from||'?'} → ${g.at(-1).to||'?'}`;
+
 /** Plan-Einträge, die zu einer Buchung gehören (ohne ID; rein, schreibt nichts). */
 export function mkItems(b){
  if(b.status==='storniert')return[];
@@ -36,7 +39,7 @@ export async function bookingForm(t,type,b={}){
  const base={tripId:t.id,type,status:'bestätigt',cur:'EUR',...(!sg&&{date:t.start}),...b,segs:Array.isArray(b.segs)?b.segs:[]};
  const o=await form((b.id?'Buchung bearbeiten: ':'Neue Buchung: ')+type,f,{...base,__t:t,__d:t.start});if(!o)return;
  o.cur=(o.cur||'EUR').trim().toUpperCase();
- if(sg&&!o.title)o.title=o.segs.length?`${type}: ${o.segs[0].from||'?'} → ${o.segs.at(-1).to||'?'}`:type;
+ if(sg&&!o.title)o.title=segTitle(type,o.segs);
  await genItems(await D.put('bookings',o))}
 
 // ---------------------------------------------------------------- Dokument einlesen
@@ -85,7 +88,7 @@ async function saveDoc(t,x,r,kind,o,pls,bks){
   if(pl.lat==null)backfill([pl],'places',p=>`${p.title} ${p.address||t.dest}`).then(ch=>{if(ch&&location.hash.includes('/bookings'))route()}).catch(()=>{});
   return true}
  const sg=D.SEG.includes(type),b={id:D.uid(),tripId:t.id,type,title:o.title||'',provider:o.provider||'',ref:o.ref||'',status:'bestätigt',price:o.price,cur:o.cur,paid:!!o.paid,remind:o.remind||'',segs:sg?(o.segs||[]):[]};
- if(sg)b.title||=b.segs.length?`${type}: ${b.segs[0].from||'?'} → ${b.segs.at(-1).to||'?'}`:type;
+ if(sg)b.title||=segTitle(type,b.segs);
  else Object.assign(b,{date:o.date||'',time:o.time||'',endDate:o.endDate||'',end:o.end||'',placeId:''});
  const dup=bks.find(y=>y.type===type&&y.status!=='storniert'&&((b.ref&&y.ref===b.ref)||(sg?y.segs?.[0]?.nr&&y.segs[0].nr===b.segs[0]?.nr&&y.segs[0].date===b.segs[0]?.date:y.date===b.date&&norm(y.title)===norm(b.title))));
  if(dup&&!confirm(dupMsg(dup)))return false;

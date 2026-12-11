@@ -81,7 +81,7 @@ describe('Dokument einlesen (Foto, Scan, PDF)',()=>{
   assert.equal(await val('ref'),'XK4P2Q');assert.equal(await val('provider'),'Lufthansa');assert.equal(await val('price'),'312.4');
   await submit(page);await settle(page);
   const bk=(await dbAll(page,'bookings')),x=bk.find(y=>y.type==='Flug'&&y.ref==='XK4P2Q');ok(x,'Flug gespeichert');assert.equal(bk.length,n0+1);assert.equal(x.segs.length,2);ok(x.segs.every(s=>s.id),'Segmente mit Kennung');
-  assert.equal(x.title,'Flug: Frankfurt (FRA) → Frankfurt (FRA)');
+  assert.equal(x.title,'Flug: Frankfurt (FRA) ⇄ Lissabon (LIS)');
   const it=(await dbAll(page,'items')).filter(i=>i.bookingId===x.id&&i.auto);assert.equal(it.length,2);ok(it.some(i=>i.date===a&&i.time==='07:25'),'Plan-Eintrag Hinflug');
   const d=(await docs()).find(y=>y.bookingId===x.id);ok(d&&d.kind==='Buchungsbestätigung'&&d.type==='application/pdf'&&/XK4P2Q/.test(d.text),'Dokument mit Text')});
 

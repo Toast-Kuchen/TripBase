@@ -6,7 +6,7 @@ Hinweise für Claude Code zur Arbeit in diesem Repository.
 
 **Reiseplaner** (Repo `tripbase`, npm-Name `reiseplaner`): persönliche, offline-fähige PWA zur Reiseplanung, iPhone-first.
 Alle Nutzerdaten liegen lokal in IndexedDB. Kein Konto, kein eigener Server, keine Cloud, keine Telemetrie.
-Version 6.2.0, Datenschema 3. Sprache von Oberfläche, Kommentaren, Doku und Commit-Texten: **Deutsch**.
+Version 6.3.0, Datenschema 3. Sprache von Oberfläche, Kommentaren, Doku und Commit-Texten: **Deutsch**.
 
 ## Technik – bewusste Entscheidungen (nicht ändern ohne Auftrag)
 
@@ -40,8 +40,8 @@ Schichten (Details: `docs/ARCHITEKTUR.md`):
 
 | Schicht | Dateien |
 |---|---|
-| Oberfläche | `app.js` (Router, Startseite, Kalender, `boot`), `tabs.js` (Reiseansicht/Reiter), `plan.js`, `bookings.js`, `places.js`, `map.js`, `sheet.js` (Details, Bearbeiten, Löschen mit Aufräumen, Dokumente), `settings.js` (Einstellungen, Backup/Restore, Beispieldaten), `share.js`, `reminders.js`, `extras.js` (Wetter, Kurse, PDF), `ui.js` (gemeinsame Helfer: Formular, `pick`, `menu`, `card`, `bdg`, `sum`), `icons.js` (Icon-Satz) |
-| Fachlogik (rein) | `lib.js` (kein DOM, kein IndexedDB, läuft in Node), `invoice.js` (Rechnungstext → Unterkunft, Adresse, Daten, Betrag, Nummer; Heuristik für DE/EN), `backup.js`, `zip.js` (nur Web-Crypto/CompressionStream) |
+| Oberfläche | `app.js` (Router, Startseite, Kalender, `boot`), `tabs.js` (Reiseansicht/Reiter), `plan.js`, `bookings.js`, `places.js`, `map.js`, `sheet.js` (Details, Bearbeiten, Löschen mit Aufräumen, Dokumente), `settings.js` (Einstellungen, Backup/Restore, Beispieldaten), `share.js`, `reminders.js`, `extras.js` (Wetter, Kurse, PDF), `ui.js` (gemeinsame Helfer: Formular, `pick`, `menu`, `card`, `bdg`, `sum`), `icons.js` (Icon-Satz), `readdoc.js`, `ocr.js`, `crop.js` (Dokument einlesen: PDF/Foto lesen, Bildaufbereitung und Tesseract, Zuschneideblatt) |
+| Fachlogik (rein) | `lib.js` (kein DOM, kein IndexedDB, läuft in Node), `invoice.js` (Rechnungstext → Unterkunft, Adresse, Daten, Betrag, Nummer; Heuristik für DE/EN), `docparse.js` (Art raten, Flug/Zug/Mietwagen/Ticket/sonstig lesen), `imgprep.js` (Bildverarbeitung: Kontrast, Schräglage, Schärfe, Rahmen), `backup.js`, `zip.js` (nur Web-Crypto/CompressionStream) |
 | Daten | `db.js` (IndexedDB, Stores, Migrationen, atomare Mehr-Store-Transaktionen) |
 | Hülle | `index.html`, `manifest.webmanifest`, `sw.js`, `style.css`, Icons |
 | Optionaler Proxy | `worker.js` + `wrangler.toml` (Cloudflare Worker für Google Places) |
@@ -66,7 +66,7 @@ Schichten (Details: `docs/ARCHITEKTUR.md`):
 - **Keine Secrets im Repo.** Google-Schlüssel nur als Wrangler-Secret (`GOOGLE_PLACES_API_KEY`). `check` scannt nach Schlüsselmustern und bricht bei vorhandener `.env` ab.
 - Service Worker beantwortet nur Anfragen derselben Herkunft (Cache-First); externe Dienste gehen direkt ins Netz – keine fremden Antworten cachen (OSM-Kachel-Richtlinie).
 - Teilen (PDF/ZIP): Infos, Notizen, Aufgaben standardmäßig abgewählt lassen.
-- **Rechnung einlesen** (`bookings.js` + `invoice.js`): Rechnungen werden **nur auf dem Gerät** gelesen, nie an einen Dienst gesendet (auch keine Texterkennung über Cloud-Dienste). Das Ergebnis ist ein Vorschlag, der immer im Prüfdialog landet. pdf.js nur per `import('./vendor/pdfjs/pdf.min.mjs')` laden und beide Dateien in der Precache-Liste lassen; `isEvalSupported:false`; aufräumen mit `task.destroy()` (nicht `doc.destroy()`). Die Dateiauswahl muss synchron aus dem Tippen starten (Safari). Ort, Buchung, Plan-Einträge und Dokument werden mit `D.putAll` in einer Transaktion geschrieben. Neue Rechnungsformate: Beispiel in `tests/unit/invoice.test.mjs` ergänzen (erfundene Daten, nie echte).
+- **Dokument einlesen** (seit 6.3.0, vorher „Rechnung einlesen“; `bookings.js` `importDoc`/`review`/`saveDoc`, `readdoc.js`, `ocr.js`, `crop.js`, rein: `docparse.js`, `invoice.js`, `imgprep.js`): Dokumente (PDF, Foto, Scan) werden **nur auf dem Gerät** gelesen, nie an einen Dienst gesendet (auch keine Texterkennung über Cloud-Dienste). Das Ergebnis ist ein Vorschlag, der immer im Prüfdialog landet; die Art (Unterkunft, Flug, Zug, Mietwagen, Ticket, sonstig) wird geraten und ist dort änderbar. pdf.js nur per `import('./vendor/pdfjs/pdf.min.mjs')` laden und beide Dateien in der Precache-Liste lassen; `isEvalSupported:false`; aufräumen mit `task.destroy()` (nicht `doc.destroy()`). Tesseract nur über `ocr.js` starten: ESM-Build mit `.default.createWorker`, immer `workerPath`/`corePath`/`langPath` lokal (`vendor/tesseract/`), `workerBlobURL:false`, `cacheMethod:'none'`; ein Worker je Lesevorgang, im `finally` beenden. Die Dateiauswahl muss synchron aus dem Tippen starten (Safari). Ort, Buchung, Plan-Einträge und Dokument werden mit `D.putAll` in einer Transaktion geschrieben. Dokumentfelder `kind`, `date`, `text` sind optional (kein Schema-Sprung). Neue Formate: Beispiel in `tests/unit/invoice.test.mjs` bzw. `docparse.test.mjs` ergänzen (erfundene Daten, nie echte). Test-Selektoren: `[data-inv]` (Knopf), `#crc`/`#crb`/`data-c` (Zuschneideblatt), `[name=kind]` (Art im Prüfdialog; Formularfeld mit `sw:1` schließt beim Wechsel mit `returnValue` „ok“).
 
 - **Oberfläche (seit 6.2.0)**: Icons nur über `icons.js` (`ic`, `typeIc`, `badgeIc`), keine Emoji als Bedienelement, keine Icon-Bibliothek. Neues Icon ⇒ Eintrag in `P` und Test läuft. Drei oder mehr gleichrangige Knöpfe nebeneinander ⇒ als Menü (`menu()` in `ui.js`) oder Icon-Leiste bündeln. Listenkarten mit `card(…, pre, post)`: Typ-Symbol links, Status-Schild (`bdg`) rechts; unter Überschriften eine Summenzeile (`sum`). Test-Selektoren: `#tmn` (Reise-Menü), `#pm` (Vorlagen), `data-m` (Menüeinträge), `data-a` (Detailblatt); Helfer `tripAct`, `packAct` in `tests/e2e/support.mjs`.
 
