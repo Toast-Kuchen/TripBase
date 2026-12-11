@@ -83,3 +83,11 @@ dialog{max-height:88vh;overflow:auto}.fg{display:grid;grid-template-columns:1fr 
 .acts button{height:auto;min-height:56px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.78rem;line-height:1.2}
 .acts .pri{grid-column:1/-1;flex-direction:row;gap:8px;min-height:44px;font-size:1rem}.acts .dng{border-color:var(--warn)}
 .seg2 button{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 10px;white-space:nowrap}.plc .seg2{min-width:250px}.opt .ic{vertical-align:-4px;margin-right:4px}
+/* Zuschneiden und Drehen (6.3.0) */
+.crw{position:relative;display:block;width:fit-content;max-width:100%;margin:8px auto;overflow:hidden;border-radius:10px;background:#000;line-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.crw canvas{display:block;max-width:100%;max-height:50vh;width:auto;height:auto}
+.crb{position:absolute;border:2px solid var(--acc);box-shadow:0 0 0 999px #0008;cursor:move;touch-action:none}
+.crb i{position:absolute;width:34px;height:34px;touch-action:none}.crb i::after{content:"";position:absolute;inset:10px;background:#fff;border:2px solid var(--acc);border-radius:50%}
+.crb [data-h=nw]{left:-6px;top:-6px}.crb [data-h=ne]{right:-6px;top:-6px}.crb [data-h=sw]{left:-6px;bottom:-6px}.crb [data-h=se]{right:-6px;bottom:-6px}
+.crb [data-h=n]{left:calc(50% - 17px);top:-6px}.crb [data-h=s]{left:calc(50% - 17px);bottom:-6px}.crb [data-h=w]{left:-6px;top:calc(50% - 17px)}.crb [data-h=e]{right:-6px;top:calc(50% - 17px)}
+.crh{margin:4px 0 0;font-size:.85rem}.crf{justify-content:flex-end;gap:8px;margin-top:12px}.crf button{flex:0 0 auto}
