@@ -14,6 +14,10 @@ export const net={offline:false};
 export const setOffline=async(ctx,v)=>{net.offline=v;await ctx.setOffline(v)};
 const json=(r,o)=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(o)});
 const BANGKOK=[100.5018,13.7563],CM=[98.9853,18.7883];
+// Erfundene Teststadt „Beispielsee“ (47,80 N / 8,10 O) mit zwei Bädern, deren Namen nichts mit „Freibad“ zu tun haben.
+const BS=[8.1,47.8],bsFeat=()=>({type:'Feature',geometry:{type:'Point',coordinates:BS},properties:{name:'Beispielsee',osm_type:'R',osm_id:900,osm_key:'place',osm_value:'town',type:'city',city:'Beispielsee',country:'Deutschland',extent:[8.05,47.85,8.15,47.75]}});
+export const OVP={501:{type:'way',id:501,center:{lat:47.806,lon:8.104},tags:{name:'Wellenreich',leisure:'swimming_pool',website:'https://example.org/wellenreich','contact:phone':'+49 123 4567',opening_hours:'Mo-Su 10:00-19:00',wikipedia:'de:Wellenreich','addr:street':'Seestraße','addr:housenumber':'4','addr:postcode':'12345','addr:city':'Beispielsee'}},
+ 502:{type:'node',id:502,lat:47.836,lon:8.1,tags:{name:'Seeblick Strandbad',leisure:'swimming_area'}}};
 const feat=(name,lon,lat,extra={})=>({type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:{name,osm_type:'N',osm_id:Math.abs(name.length*7919+lon|0),osm_value:'attraction',city:'Bangkok',country:'Thailand',...extra}});
 
 /** Spielt alle externen Dienste nach. Unbekannte externe Adressen schlagen fehl (und werden gemeldet). */
@@ -23,12 +27,20 @@ export async function mockExternal(ctx){
   const u=new URL(r.request().url()),h=u.hostname;outbound.push({method:r.request().method(),url:r.request().url(),body:r.request().postData()||''});
   if(h==='photon.komoot.io'){
    const q=(u.searchParams.get('q')||'').toLowerCase(),lim=+u.searchParams.get('limit');
+   if(/qwxzyv/.test(q))return json(r,{features:[]});
+   if(/beispielsee/.test(q))return json(r,{features:[bsFeat()]});
    if(q.includes('chiang'))return json(r,{features:[feat('Chiang Mai',...CM,{osm_value:'city',city:'Chiang Mai'})]});
    if(lim===1||/^(bangkok|thailand)$/.test(q))return json(r,{features:[feat('Bangkok',...BANGKOK,{osm_value:'city'})]});
    if(q.includes('wat pho'))return json(r,{features:[feat('Wat Pho',100.4930,13.7465,{street:'Maha Rat Road',housenumber:'2'})]});
    return json(r,{features:[feat('Bangkok',...BANGKOK,{osm_value:'city'})]})}
-  if(h==='overpass-api.de')return json(r,{elements:[]});
-  if(h.endsWith('wikipedia.org'))return json(r,{query:{pages:{}}});
+  if(h==='overpass-api.de'){const b=decodeURIComponent((r.request().postData()||'').replace(/^data=/,'')),nm=/"name"~"([^"]*)",i/.exec(b),id=/(?:way|node)\((\d+)\);out tags/.exec(b);
+   if(/swimming_pool/.test(b))return json(r,{elements:[OVP[501],OVP[502]]});
+   if(nm){const re=new RegExp(nm[1],'i');return json(r,{elements:Object.values(OVP).filter(e=>re.test(e.tags.name))})}
+   if(id&&OVP[id[1]])return json(r,{elements:[OVP[id[1]]]});
+   return json(r,{elements:[]})}
+  if(h.endsWith('wikipedia.org')){const sq=decodeURIComponent(u.search);
+   if(/Wellenreich|ggscoord=47\.80/.test(sq))return json(r,{query:{pages:{7:{pageid:7,title:'Wellenreich',fullurl:'https://de.wikipedia.org/wiki/Wellenreich',extract:'Das Wellenreich ist ein erfundenes Freibad am Beispielsee. Es dient nur zum Testen.',thumbnail:{source:'https://upload.wikimedia.org/mock/wellenreich.jpg'}}}}});
+   return json(r,{query:{pages:{}}})}
   if(h==='commons.wikimedia.org')return json(r,{query:{pages:{1:{title:'File:Bangkok skyline.jpg',imageinfo:[{thumburl:'https://upload.wikimedia.org/mock/cover.jpg',descriptionurl:'https://commons.wikimedia.org/wiki/File:Bangkok_skyline.jpg',mime:'image/jpeg',width:3000,height:1600}]}}}});
   if(h==='upload.wikimedia.org')return r.fulfill({status:200,contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'},body:JPEG});
   if(h==='geocoding-api.open-meteo.com')return json(r,{results:[{latitude:13.75,longitude:100.5}]});

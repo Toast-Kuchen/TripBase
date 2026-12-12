@@ -1,6 +1,6 @@
 # Testbericht
 
-Version 6.4.0 · Umgebung: Linux (Container), Node.js v22.23.5, Google Chrome for Testing 158.0.8127.107 (Playwright-core 1.49.1 steuert das installierte Chrome), Python 3.13 (nur für einen Gegentest der ZIP-Lesefunktion).
+Version 6.5.0 · Umgebung: Linux (Container), Node.js v22.23.5, Google Chrome for Testing 158.0.8127.107 (Playwright-core 1.49.1 steuert das installierte Chrome), Python 3.13 (nur für einen Gegentest der ZIP-Lesefunktion).
 
 **Wichtigste Einschränkung:** Es wurde **nicht** auf einem iPhone, in Safari oder mit WebKit getestet. Alle externen Dienste (Photon, Overpass, Wikipedia/Commons, Open-Meteo, frankfurter, OSM-Kacheln) sind in den Browser-Tests durch feste Antworten ersetzt; der Google-Proxy wurde nur gegen nachgebildete Google-Antworten geprüft. Es gab keine Live-Abfragen.
 
@@ -8,11 +8,11 @@ Version 6.4.0 · Umgebung: Linux (Container), Node.js v22.23.5, Google Chrome fo
 
 | Prüfung | Befehl | Ergebnis |
 |---|---|---|
-| Statische Prüfung (Syntax, Imports, Precache-Liste, Versionsabgleich, Schlüsselmuster) | `npm run check` | ok: 47 JS-Dateien, 23 App-Module, 46 Precache-Einträge |
-| Unit-Tests (Node) | `npm test` | **103 von 103 bestanden** (lib 19, db 13, backup 6, zip 5, worker 5, invoice 25, icons 5, imgprep 11, docparse 14), ca. 1 s |
-| Browser-Tests (Chrome, 390 × 844, Europe/Berlin) | `npm run test:e2e` | **75 von 75 bestanden** (ca. 100 s). Vollständiger Lauf ohne Ausfall (6.4.0); der früher gemeldete einmalige Ausfall des Tests „Läuft offline …“ (Version 6.1.0) ist damit nicht erklärt, nur nicht erneut aufgetreten |
-| Produktionsbuild | `npm run build` | ok: 47 Dateien, 9502 KB (davon pdf.js ca. 1,9 MB, Tesseract ca. 7 MB), Cache-Version `reiseplaner-b8c9bf3b69be` |
-| Reproduzierbarkeit | `dist/` gelöscht und zweimal gebaut, Prüfsumme über alle Dateien | **identisch** (SHA-256 über alle Dateien beginnt mit `32509daae1164834`) |
+| Statische Prüfung (Syntax, Imports, Precache-Liste, Versionsabgleich, Schlüsselmuster) | `npm run check` | ok: 50 JS-Dateien, 24 App-Module, 47 Precache-Einträge |
+| Unit-Tests (Node) | `npm test` | **136 von 136 bestanden** (lib 19, db 13, backup 6, zip 5, worker 5, invoice 25, icons 5, imgprep 11, docparse 14, placesearch 33), ca. 1 s |
+| Browser-Tests (Chrome, 390 × 844, Europe/Berlin) | `npm run test:e2e` | **81 von 81 bestanden** (ca. 90 s). Vollständiger Lauf ohne Ausfall (6.5.0); der früher gemeldete einmalige Ausfall des Tests „Läuft offline …“ (Version 6.1.0) ist damit nicht erklärt, nur nicht erneut aufgetreten |
+| Produktionsbuild | `npm run build` | ok: 48 Dateien, 9528 KB (davon pdf.js ca. 1,9 MB, Tesseract ca. 7 MB), Cache-Version `reiseplaner-fa3fb69f6e64` |
+| Reproduzierbarkeit | `dist/` gelöscht und zweimal gebaut, Prüfsumme über alle Dateien | **identisch** (SHA-256 über die sortierte Liste der Einzelprüfsummen aller Dateien, `find dist -type f | sort | xargs sha256sum | sha256sum`, beginnt mit `76c42ced3e76f084`) |
 
 ## Was die Tests abdecken
 
@@ -25,9 +25,11 @@ Version 6.4.0 · Umgebung: Linux (Container), Node.js v22.23.5, Google Chrome fo
 - `imgprep` (11): reine Bildverarbeitung auf künstlichen Bildern: Graustufen und Verkleinern, Kontrast strecken, Hintergrundausgleich (Schatten), Schärfen, Otsu-Schwelle, Tintenmaske auch bei hellem Text auf dunklem Grund, Schräglage (Vorzeichen und Größe), Zeilenverhältnis (Seite liegt quer), Schärfemaß (scharf gegen verwischt), Textrahmen, Rahmenrechnung des Zuschneideblatts (Ziehen, Mindestgröße, Drehen)
 - `docparse` (14): Art erraten (Unterkunft, Flug, Zug, Mietwagen, Ticket, sonstig; Stichwortgewichte, Gleichstand), Datumsformate mit und ohne Jahr, Flug (mehrere Flüge, IATA-Codes, Ankunft am Folgetag, doppelte Flüge), Zug (Zeilen „Bahnhof Datum ab/an“), Mietwagen (Abholung/Rückgabe), Ticket (Veranstaltung, Datum, Beginn, Ort), sonstiges Dokument (Art, Datum, Titel), Textkürzung für die Suche; alle Beispiele erfunden
 - `icons` (5): jedes Icon ist ein gültiges, dekoratives SVG; unbekannter Name fällt auf das Etikett-Icon zurück; alle Zuordnungen verweisen auf vorhandene Icons; jede Buchungs- und Plan-Art hat ein Icon
+- `placesearch` (33, seit 6.5.0): Text falten, Namensähnlichkeit (zusammen-/getrennt geschrieben, Tippfehler, Teilnamen), Entfernungsanzeige, Suchbegriff zerlegen (Kategorie + Ort, „in/bei“, Zweiwort-Kategorien, Namen ohne Kategorie, Wortanfang), Overpass-Abfragen (Umkreis, Rahmen, Namensmuster, Kennung, Maskierung), Photon-/Overpass-Treffer vereinheitlichen, Bezugsort wählen, Zusammenführen, Bewerten und Gruppieren (Kategorie-Treffer mit fremdem Namen, Entfernungsgrenze, Rauschfilter)
 - `worker`: Anfrageprüfung, Herkunftsprüfung (CORS), Fehlerfälle, Antwortumwandlung mit nachgebildeten Google-Antworten
 
-**Browser-Tests** (`tests/e2e/`): 75 Tests in 6 Dateien
+**Browser-Tests** (`tests/e2e/`): 81 Tests in 7 Dateien
+- `suche.test.mjs` (6, neu 6.5.0, erfundene Teststadt „Beispielsee“): „Freibad Beispielsee“ zeigt ein Bad mit ganz anderem Namen unter „Passt genau“ und ein ferneres unter „Ähnlich / in der Nähe“ (Karte mit zwei Pins, Entfernung, Adresse klein), Vorschau (Karte, Webseite, Telefon, Zeiten, Wikipedia-Text und -Foto; vor dem Übernehmen wird nichts gespeichert, danach Ort samt Foto und Quelle), „Wellen Reich Beispielsee“ findet „Wellenreich“, Bereich Automatisch/Überall, leere Treffer mit „Überall suchen“, Datenschutz der Anfragen
 - `app.test.mjs` (22; neu 6.4.0: Plan-Plus öffnet das Formular, Ort dort suchen, ohne Ort speichern, Datum leer = Idee): Start und Service Worker, Reise anlegen mit Stationen, Ortssuche (nachgebildet) und Einplanen, Plan mit Überschneidung/Timeline, Buchung mit zwei Segmenten, Dokument am Segment, Aufgabe/Info/Notiz, Erinnerungen und ICS, Karte, Teilen (Vertrauliches nicht vorausgewählt, PDF), Backup erstellen, Wiederherstellen nach Löschen (inkl. Dokument-Bytes), „Hinzufügen“ ändert Vorhandenes nicht, verschlüsseltes Backup, beschädigte Dateien, Altformat, Offline-Betrieb, Ortssuche ohne Netz, Reise löschen ohne Reste, **Datenschutz** (nur dokumentierte Hosts; Markierungstexte aus Buchungen/Notizen/Infos erscheinen in keiner Anfrage), keine Konsolenfehler
 - `features.test.mjs` (19; neu 6.4.0: Tagesblock der Planung, Kalender mit Punkten/Tageswahl, Unterkunft als schlanke Zeile): Reise bearbeiten, Einträge ohne Uhrzeit, mehrtägige Unterkunft, Gruppierung nach Station, Ort manuell/Link/Quelle/Favoriten, Wiederverwenden von Orten, Kalender mit Deep Link und Check-out, EUR-Anzeige an/aus, Dark Mode, Packlisten-Vorlagen, Aufgaben und Favoriten-Infos, Löschen mit Aufräumen, Speicherfehler-Meldung, Offline bearbeiten, **manipulierte Import-Daten ohne `javascript:`-Links/Markup**, **hängende Netzabfrage mit Zeitlimit**, Reise löschen, keine Konsolenfehler
 - `invoice.test.mjs` (7, seit 6.3.0 mit dem Knopf „Dokument einlesen“): echte, mit Chromium aus HTML erzeugte PDFs (erfundene Daten). Einlesen **ohne Netz** (pdf.js kommt aus dem Cache), Prüfdialog vorbefüllt, Speichern von Ort/Buchung/Plan-Eintrag/Dokument, es werden nur Name und Adresse an einen Suchdienst gesendet (nie Preis, Nummer, Dateiname), dieselbe Rechnung noch einmal (Rückfrage, Ort wird wiederverwendet), englische Bestätigung (Plattform, THB, Uhrzeiten, „Zahlung vor Ort“), Scan ohne Text, defektes PDF, Datum außerhalb der Reise
@@ -38,6 +40,8 @@ Version 6.4.0 · Umgebung: Linux (Container), Node.js v22.23.5, Google Chrome fo
 Der Test „manipulierte Import-Daten“ wurde durch ein Gegenexperiment geprüft: Mit entferntem Schutz schlägt er fehl, mit Schutz besteht er.
 
 ## Während der Entwicklung gefundene und behobene Fehler (Auswahl)
+
+- Ortssuche 6.5.0: Wortliste der Kategorien erkannte „Wat Pho“ als Gotteshaus-Suche und „Essen“ als Restaurant-Suche → Ortsnamen aus der Liste genommen, Test „Namen sind keine Kategorie“. Ein Bad in 44 km Entfernung stand unter „ähnlich“ → bei Kategoriesuche nichts über 15 km. Ein Photon-Treffer mit völlig anderem Namen erschien allein wegen der Nähe (Nachbau eines Unsinn-Begriffs) → Rauschfilter, nur Photons erster Treffer darf völlig anders heißen. Der Stadtname im Suchbegriff („Freibad Schluchsee“) machte die Stadt selbst zum „genauen“ Treffer → Namensähnlichkeit bei Kategoriesuchen nur gegen das Kategoriewort.
 
 - Dritter iPhone-Test (6.4.0, Rückmeldung mit Bildschirmfotos): Kalenderzahlen „verrückt“ → Ursache war die Klassen-Kollision `.ev` (Plan-Ereignis mit `display:flex` wirkte auf Kalenderzellen); Zellen sind jetzt eigene Knöpfe. Beim Prüfen der Buchungsmaske fiel auf, dass Datum/Uhrzeit mit Löschknopf rechts aus dem Blatt ragten (`1fr` ohne `minmax(0,…)`), und dass die Ansichtswahl der Planung „Nach Stationen“ überlappte (`.row>div:first-child` hat höhere Spezifität als `.plc .seg2`).
 

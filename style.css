@@ -119,3 +119,10 @@ progress{width:100%;height:10px;accent-color:var(--acc)}
 .pd .tl{margin:0 0 6px}
 
 .plc{flex-wrap:wrap}.row.plc>.seg2{flex:1 1 220px;min-width:220px}.plc .chk{flex:none} /* .row>div:first-child (0,2,1) schlägt .plc .seg2 */
+/* Ortssuche (6.5.0): Karte, Trefferkarten, Vorschau */
+.psm{height:190px;border-radius:12px;border:1px solid var(--line);margin:8px 0;z-index:0}
+.psc{display:flex;align-items:center;gap:10px;width:100%;height:auto;min-height:56px;margin:5px 0;padding:8px 10px;text-align:left}
+.psc .psn{flex:none;width:26px;height:26px;border-radius:50%;background:var(--deep);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem}
+.psc .psx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.psc .psx b,.psc .psx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.psc .psx small{font-size:.76rem}
+.psc>.ic{flex:none;color:var(--mut)}
+.psi{display:flex;gap:10px;align-items:flex-start;margin:8px 0;overflow-wrap:anywhere}.psi .ic{flex:none;color:var(--acc);margin-top:2px}

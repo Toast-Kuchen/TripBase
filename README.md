@@ -4,7 +4,7 @@ Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chrono
 
 **Alle Daten liegen lokal im Browser (IndexedDB) auf deinem Gerät.** Es gibt kein Benutzerkonto, keinen Server und keine Cloud. Deshalb sind regelmäßige Backups wichtig (siehe [Backup und Wiederherstellung](#backup-und-wiederherstellung)).
 
-Stand: Version 6.4.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs, Tesseract.js (lokal) für die Texterkennung von Fotos und Scans. Kein Framework, kein TypeScript, kein Bundler.
+Stand: Version 6.5.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs, Tesseract.js (lokal) für die Texterkennung von Fotos und Scans. Kein Framework, kein TypeScript, kein Bundler.
 
 > Wichtig vorab: Die App wurde in einer Linux-Umgebung mit Chrome getestet (Unit- und End-to-End-Tests, siehe `docs/TESTBERICHT.md`). **Ein Test auf echtem iPhone-Safari steht noch aus.** Bitte nach der Installation die Checkliste unter [iPhone-Test](#iphone-test-checkliste) durchgehen.
 
@@ -138,6 +138,7 @@ Das war in dieser Umgebung nicht möglich. Bitte einmal prüfen:
 - [ ] Karte (online), Wetter, Kurse
 - [ ] Hell/Dunkel, Tastatur verdeckt keine Eingabefelder, Dialoge lassen sich bedienen
 - [ ] Oberfläche 6.2.0: Icons in Navigation und Reitern sichtbar, Zähler an den Reitern, Kacheln der Übersicht, Reise-Menü (⋯ oben rechts), Icon-Leiste im Detailblatt, Farben der Status-Schilder in Hell und Dunkel
+- [ ] Ortssuche 6.5.0 auf dem iPhone, **live**: „Freibad Schluchsee“ (Treffer mit anderem Namen, z. B. „aqua fun“, unter „Passt genau“; Karte mit nummerierten Pins; Tippen öffnet die Vorschau mit Webseite, Telefon, Zeiten, Wikipedia-Foto/-Text; „Diesen Ort übernehmen“), „Aquafun Schluchsee“, „Wat Pho“ im Bereich „Automatisch“ und „Überall“, „Restaurant“ ohne Ort, Suche ohne Netz
 - [ ] Oberfläche 6.4.0 auf dem iPhone: Neue Buchung (Plus) öffnet gleich das Formular, „Art“ wechseln nimmt Eingaben mit; Plan-Plus öffnet „Neuer Eintrag“, „Ort suchen“ im Formular; Planung mit Tagesblöcken und schlanken Unterkunftszeilen (hell/dunkel); Kalender: Zahlen ausgerichtet, Pfeil-Icons, Tag antippen, Punkte, Start/Ende farbig
 
 ## Backup und Wiederherstellung
@@ -165,13 +166,15 @@ Die App kontaktiert nur diese Dienste, und nur online. Gesendet werden ausschlie
 
 | Dienst | Zweck | Gesendet | Schlüssel? | Hinweise |
 |---|---|---|---|---|
-| **Photon** (photon.komoot.io, OpenStreetMap-Daten) | Ortssuche, Positionen für Stationen | Suchbegriff, Gebiet | nein | Öffentlicher Server, bitte fair nutzen. Pflichtangabe „© OpenStreetMap-Mitwirkende“ steht in der App. |
-| **Overpass** (overpass-api.de) | Kategoriesuche („Restaurant in Bangkok“) | Koordinate + Kategorie | nein | Öffentlicher Server, Fair Use |
-| **Wikipedia / Wikimedia Commons** | Ortsfotos, Titelbild-Vorschläge | Koordinate bzw. Reiseziel | nein | Bilder werden lokal gespeichert; die Quelle (Lizenzseite) wird angezeigt und im Backup mitgeführt |
+| **Photon** (photon.komoot.io, OpenStreetMap-Daten) | Ortssuche, Positionen für Stationen | Suchbegriff, Ortsname, Position nur als Gewichtung | nein | Öffentlicher Server, bitte fair nutzen; keine Suche beim Tippen, nur auf „Suchen“/Eingabe. Pflichtangabe „© OpenStreetMap-Mitwirkende“ steht in der App. |
+| **Overpass** (overpass-api.de) | Kategoriesuche („Freibad Schluchsee“, „Restaurant in Bangkok“), Namensmuster, Webseite/Telefon/Zeiten eines angetippten Treffers | Koordinate oder Rahmen + Kategorie, Namensmuster, OSM-Kennung des Treffers | nein | Öffentlicher Server, Fair Use |
+| **Wikipedia / Wikimedia Commons** | Ortsfoto und Kurzbeschreibung (Vorschau), Titelbild-Vorschläge | Koordinate, Ortsname bzw. Wikipedia-Titel aus OSM, Reiseziel | nein | Das Foto wird erst nach „Diesen Ort übernehmen“ lokal gespeichert, der Text (CC BY-SA) nur angezeigt; die Quelle (Lizenzseite) wird angezeigt und im Backup mitgeführt |
 | **Open-Meteo** | Wettervorhersage pro Station (16 Tage), Geocoding | Koordinate bzw. Stationsname | nein | Für private, nicht kommerzielle Nutzung frei; bei kommerzieller Nutzung die Bedingungen prüfen |
 | **frankfurter.app** (Reserve: open.er-api.com) | Wechselkurse zu EUR | Währungscode | nein | Letzter Kurs wird offline mit Datum verwendet |
 | **OpenStreetMap-Kacheln** (tile.openstreetmap.org) | Kartenhintergrund | Kartenausschnitt (Kachel-Koordinaten) | nein | Nur online; die [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) gilt (private Nutzung unproblematisch, keine Massenabrufe) |
 | **Google Places (New)** über **eigenen Proxy** | Optional: Orte mit Google-Fotos, Bewertung, Öffnungszeiten | Suchbegriff | ja, **nur im Proxy** | siehe unten |
+
+**Ortssuche bedienen (seit 6.5.0):** Suchbegriff mit Kategorie und Ort eingeben („Freibad Schluchsee“, „Restaurant in Bangkok“) oder einen Namen („Aquafun Schluchsee“, „Wat Pho“). Gesucht wird zuerst um den Ort im Suchbegriff; ohne Ort ist das Reiseziel nur ein Hinweis (Nahes steht oben, nichts wird ausgeschlossen). „Bereich“ stellt auf „Überall“ oder eine Station um. Treffer erscheinen als Karte mit nummerierten Pins und als Liste in „Passt genau“ und „Ähnlich / in der Nähe“ (mit Begründung und Entfernung); auch andere Schreibweisen („Aquafun“ = „aqua fun“) und Orte mit ganz anderem Namen als die Kategorie werden gefunden. Antippen öffnet die Vorschau (Karte, Webseite, Telefon, Zeiten – wenn in OpenStreetMap eingetragen –, Foto und Kurzbeschreibung aus Wikipedia, wenn vorhanden), „Diesen Ort übernehmen“ speichert.
 
 ### Optional: Google Places über einen eigenen Proxy
 
@@ -208,7 +211,8 @@ crop.js         Zuschneideblatt (Rahmen, Drehen, Automatisch)
 imgprep.js      reine Bildverarbeitung (Grau, Kontrast, Hintergrund, Schärfe, Schräglage, Rahmen)
 docparse.js     reine Erkennung der Art (Unterkunft, Flug, Zug, Mietwagen, Ticket, sonstig) und der Felder
 invoice.js      reine Erkennung von Unterkunft, Adresse, Daten, Betrag und Nummer aus dem Rechnungstext
-places.js       Ortssuche (OSM/Google), Fotos, Titelbild-Auswahl
+places.js       Ortssuche (Ablauf, Dialog mit Karte/Liste/Vorschau; OSM/Google), Fotos, Titelbild-Auswahl
+placesearch.js  Ortssuche, reine Logik (Kategorien, unscharfer Namensvergleich, Bewertung)
 map.js          Karte (Leaflet)
 sheet.js        Detailansichten, Bearbeiten/Löschen mit Aufräumen, Dokumente
 settings.js     Einstellungen, Backup/Wiederherstellung, Beispieldaten

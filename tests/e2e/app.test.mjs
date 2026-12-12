@@ -54,7 +54,7 @@ describe('Reiseplaner im Browser',()=>{
  it('Ort suchen, speichern, als Aktivität einplanen',async()=>{
   await tab('places');await page.click('[data-fab]');
   await page.fill('#sq','Wat Pho');await page.click('#sg');
-  await page.waitForSelector('#sr .opt');await page.click('#sr .opt');
+  await page.waitForSelector('#sr .psc');await page.click('#sr .psc');await page.waitForSelector('#pt');await page.click('#pt');
   await page.waitForSelector('#dlg[open] [data-a=plan]');
   await page.click('#dlg[open] [data-a=plan]');
   await page.waitForSelector('#dlg[open] [name=title]');
@@ -72,7 +72,7 @@ describe('Reiseplaner im Browser',()=>{
   const n0=(await dbAll(page,'places')).length;
   await page.selectOption('#dlg [name=placeId]','__s');                  // Ort suchen mitten im Formular
   await page.waitForSelector('#sq');await page.fill('#sq','Wat Pho');await page.click('#sg');
-  await page.waitForSelector('#sr .opt');await page.click('#sr .opt');
+  await page.waitForSelector('#sr .psc');await page.click('#sr .psc');await page.waitForSelector('#pt');await page.click('#pt');
   await page.waitForFunction(()=>document.querySelector('#dlg[open] [name=placeId]')?.value&&document.querySelector('#dlg[open] [name=placeId]').value!=='__s');
   assert.equal(await page.inputValue('#dlg [name=title]'),'Wat Pho','Titel kommt vom Ort');
   await fill(page,{date:''});await submit(page);await settle(page);

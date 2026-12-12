@@ -64,7 +64,7 @@ Version 2 und spätere Ausbaustufen sind nicht Teil des MVP und **nicht implemen
 | 3 | Plan chronologisch und nach Tagen | erfüllt | Unit- und Browser-Tests |
 | 4 | Einträge ohne Uhrzeit sichtbar | erfüllt | Browser-Test |
 | 5 | Buchungen mit mehreren Segmenten, im Plan | erfüllt | Browser-Test |
-| 6 | Orte online suchen, auswählen, manuell anlegen | erfüllt mit nachgebildeter Suche | Browser-Tests; keine Live-Abfrage |
+| 6 | Orte online suchen (seit 6.5.0 mit Karte, Kategorie + Umkreis, unscharfem Namen, Vorschau), auswählen, manuell anlegen | erfüllt mit nachgebildeter Suche | Browser-Tests; keine Live-Abfrage |
 | 7 | gespeicherte Orte offline abrufbar | erfüllt | Browser-Test (offline) |
 | 8 | Karte mit Orten/Stationen, wenn online | erfüllt mit nachgebildeten Kacheln | Browser-Test |
 | 9 | PDF/Bilder anhängen, offline öffnen | erfüllt | Browser-Test |
