@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.4.0, Datenschema 3.
+Stand: Version 6.5.0, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -44,7 +44,8 @@ Folge: Es gibt keine Typprüfung. Die Absicherung liegt bei Unit-Tests für die 
 | `docparse.js` | Rein (läuft in Node): `classify` rät die Art (Unterkunft, Flug, Zug, Mietwagen, Ticket, sonstig) aus gewichteten Stichwörtern, `parseFlight`/`parseTrain`/`parseRental`/`parseTicket`/`parseOther` lesen die Felder, `parseDocument` wählt; Unterkünfte gehen an `parseInvoice`. Datumsangaben ohne Jahr nutzen das Jahr der Reise |
 | `imgprep.js` | Rein (läuft in Node): Graustufen, Verkleinern, Kontrast strecken, Hintergrund ausgleichen, Schärfen, Otsu-Schwelle, Tintenmaske, Schräglage (Projektionsprofil), Zeilenverhältnis (quer erkannt), Schärfemaß, Textrahmen, Rahmenrechnung des Zuschneideblatts |
 | `ocr.js`, `crop.js`, `readdoc.js` | Browserteil: `ocr.js` lädt Bilder (EXIF-Ausrichtung), rendert gedreht/zugeschnitten/begradigt und ruft Tesseract auf (ein Worker je Lesevorgang, am Ende beendet); `crop.js` ist das Zuschneideblatt; `readdoc.js` entscheidet je Datei: PDF mit Text → direkt, Scan-PDF → Seiten rendern und lesen (bis 4 Seiten), Foto → Zuschneiden → Lesen. Fortschritt mit „Abbrechen“ |
-| `places.js`, `map.js` | Ortssuche (Photon/Overpass, optional Google-Proxy), Fotos, Titelbilder; Leaflet-Karte |
+| `places.js`, `map.js` | Ortssuche (Ablauf `findPlaces`, Dialog mit Karte, Trefferkarten und Vorschau; Photon/Overpass, optional Google-Proxy), Fotos, Titelbilder; Leaflet-Karte |
+| `placesearch.js` | Rein (läuft in Node): Suchbegriff zerlegen (`parseQuery`: Kategorie + Ort), Kategorien mit OSM-Tags (`CATS`), unscharfer Namensvergleich (`sim`), Overpass-Abfragen bauen, Treffer vereinheitlichen, zusammenführen, bewerten und in „Passt genau“/„Ähnlich“ gruppieren (`rank`) |
 | `sheet.js` | Detailansicht, Bearbeiten, Löschen **mit Aufräumen** abhängiger Verweise, Dokumentanhänge |
 | `settings.js` | Einstellungen, Backup erstellen/prüfen/wiederherstellen, Beispieldaten |
 | `share.js` | Reise als PDF oder ZIP teilen; Auswahl der Inhalte |
@@ -124,6 +125,14 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 - **Listen** (`card` in `ui.js`): links Typ-Symbol oder Bild, rechts Status-Schild (`bdg`: `ok` grün, `wn` orange, `no` rot; Farben `--ok`, `--warn`, `--err`, in Hell und Dunkel). Unter jeder Überschrift steht eine Summenzeile (`sum`), die nur gefüllte Teile zeigt.
 - **Menüs bündeln Aktionen**: das Reise-Menü (⋯ oben rechts, `#tmn`) ersetzt die sechs Knöpfe am Ende der Übersicht (Titelbild, Teilen/PDF, Kalender, Bearbeiten, Archivieren, Löschen); die Packliste hat ein Menü „Vorlagen“ (`#pm`). Beide nutzen `menu()` (Blatt in `#dlg2`, Einträge `data-m`). Das Detailblatt zeigt eine Icon-Leiste (`.acts`, Aktionen weiter über `data-a`) und ein Schließen-Kreuz.
 - Die Navigation unten wird beim Start mit Icons versehen (`NAVI` in `app.js`); `index.html` bleibt unverändert.
+
+## Ortssuche (seit 6.5.0)
+
+- **Ablauf** (`findPlaces` in `places.js`): Der Suchbegriff wird zerlegt (`parseQuery`). Nennt er eine Kategorie („Freibad“, „Schwimmbad“, „Therme“ … deutsch und englisch) und einen Ort, wird der Ort über Photon bestimmt und Overpass nach allen benannten Orten der Kategorie im Umkreis (5 km) bzw. im Rahmen des Ortes gefragt. Ohne Kategorie wird ein angehängter Ort erkannt („Aquafun Schluchsee“) und der Name als Muster ohne Rücksicht auf Leerzeichen/Umlaute im Umkreis gesucht. Zusätzlich läuft immer die Photon-Volltextsuche (ohne Gebiet im Suchtext, nur als Gewichtung); fehlen gute Namenstreffer, kommt ein Namensmuster im Umkreis des Reiseziels dazu, und ohne Treffer werden Abwandlungen versucht (zusammengeschrieben, ohne letztes Wort).
+- **Bereich** (Auswahl im Dialog): „Automatisch“ = Ort im Suchbegriff gilt, sonst ist das Reiseziel nur ein Hinweis (nichts wird ausgeschlossen, Nahes steht weiter oben); „Überall“ = kein Bezug; oder eine Station (starker Bezug).
+- **Bewertung** (`rank`): Kategorie-Treffer (OSM-Tag), Namensähnlichkeit (`sim`) und Nähe ergeben eine Punktzahl; Gruppe „Passt genau“ (Kategorie und höchstens 3 km vom genannten Ort, oder Name passt) und „Ähnlich / in der Nähe“. Jeder Treffer trägt eine Begründung (`why`), z. B. „Schwimmbad · 750 m von Beispielsee“.
+- **Dialog**: Karte mit nummerierten Pins (Leaflet, nur bei OSM-Treffern oder gesetztem „Google-Orte auf der Karte“), darunter Trefferkarten; Tippen öffnet die Vorschau (Karte, Webseite/Telefon/Zeiten aus OSM über `placeDetails`, Wikipedia-Foto und -Kurzbeschreibung über `wikiInfo`), erst „Diesen Ort übernehmen“ speichert (`savePlace`, das Foto wird jetzt lokal abgelegt). Google-Treffer (Proxy) erscheinen in derselben Liste ohne Gruppen.
+- **Gesendet wird**: Suchbegriff und Ortsname (Photon), Position nur als Gewichtung, Kategorie-Tags + Umkreis/Rahmen bzw. Namensmuster (Overpass), die OSM-Kennung des angetippten Treffers (Overpass), Position/Titel (Wikipedia). Keine neuen Hosts.
 
 ## Buchung, Plan, Planung, Kalender (seit 6.4.0)
 

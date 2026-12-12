@@ -6,7 +6,7 @@ import{packBackup,encryptBytes,readBackup,checkBackup}from './backup.js';
 import{genItems}from './bookings.js';
 import{notifyState,requestNotify}from './reminders.js';
 
-export const APP_VERSION='6.4.0';
+export const APP_VERSION='6.5.0';
 const DEVICE_KEYS=['proxy','googleMap','eur']; // geräteabhängige Einstellungen, die beim „Ersetzen“ erhalten bleiben, wenn das Backup sie nicht enthält
 
 // ---------------------------------------------------------------- Backup erstellen
@@ -117,7 +117,7 @@ export async function settings(){
  <div class="card"><b>Speicher</b><div class="mut" id="st">…</div><button id="ps" hidden>Dauerhaften Speicher anfordern</button></div>
  <div class="card"><b>Google Places (optional)</b><div class="mut">Nicht nötig: Ohne Eintrag nutzt die App kostenlose OpenStreetMap-Daten. Für Google: Adresse deines eigenen Proxys (siehe README). Der API-Schlüssel liegt nur im Proxy, nie in der App.</div><input id="px" placeholder="https://…workers.dev" value="${esc(S.proxy)}" aria-label="Proxy-Adresse"><label class="chk"><input type="checkbox" id="gm"${S.googleMap?' checked':''}> Google-Orte auf der OpenStreetMap-Karte anzeigen</label><div class="mut">Die Nutzungsbedingungen von Google beschränken die Anzeige von Google-Daten auf Google-Karten. Standardmäßig bleiben Google-Orte deshalb auf der Karte ausgeblendet. Google-Fotos werden nie gespeichert.</div><button id="pxs">Speichern</button></div>
  <div class="card"><b>Beispieldaten</b><p class="mut">Thailand-Rundreise mit Stationen, Buchungen und Plan zum Ausprobieren. Wird als „Beispiel“ markiert.</p><div class="row"><button id="ds">Laden</button><button class="dng" id="dr">Entfernen</button></div></div>
- <div class="card mut">Reiseplaner ${APP_VERSION} · Datenschema ${D.VERSION}<br>Online-Funktionen: Ortssuche (OpenStreetMap/Photon, Overpass), Fotos (Wikipedia/Wikimedia Commons), Wetter (Open-Meteo), Kurse (frankfurter.app), Kartenkacheln (OpenStreetMap). Es werden nur Suchbegriffe, Orte bzw. Währungscodes gesendet, nie Buchungen, Dokumente oder Notizen.</div>`;
+ <div class="card mut">Reiseplaner ${APP_VERSION} · Datenschema ${D.VERSION}<br>Online-Funktionen: Ortssuche (OpenStreetMap/Photon, Overpass), Fotos und Kurzbeschreibung (Wikipedia/Wikimedia Commons), Wetter (Open-Meteo), Kurse (frankfurter.app), Kartenkacheln (OpenStreetMap). Es werden nur Suchbegriffe, Orte, Kategorie und Umkreis, die OSM-Kennung eines angetippten Treffers bzw. Währungscodes gesendet, nie Buchungen, Dokumente oder Notizen.</div>`;
  $('#th').value=localStorage.getItem('theme')||'auto';$('#th').onchange=e=>applyTheme(e.target.value);
  $('#eur').onchange=async e=>{S.eur=e.target.checked;await setSetting('eur',S.eur)};
  $('#gm').onchange=async e=>{S.googleMap=e.target.checked;await setSetting('googleMap',S.googleMap)};
