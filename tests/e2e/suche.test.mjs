@@ -56,9 +56,27 @@ describe('Ortssuche',()=>{
   await page.waitForSelector('#sr #sw');ok(/Keine Treffer/.test(await page.locator('#sr').innerText()));ok(await page.locator('#sm').isVisible());
   await page.click('#sw');await page.waitForFunction(()=>/Überall gesucht|Keine Treffer/.test(document.querySelector('#sr').textContent+document.querySelector('#si').textContent));await page.click('#sx')});
 
+ it('Thailand: Name englisch statt Thai, Name vor Ort als Zusatz, Kacheln vom deutschen Server (6.7.0)',async()=>{
+  await tab('places');outbound.length=0;await search('Wat Arun');
+  assert.deepEqual(await names(),['Wat Arun'],'Photon liefert nur den Namen vor Ort, Overpass den englischen');
+  ok(!/[\u0E00-\u0E7F]/.test(await page.locator('#sr').innerText()),'in der Liste keine Thai-Schrift');
+  await page.waitForTimeout(300);
+  const ov=outbound.filter(o=>o.url.includes('overpass')).map(o=>decodeURIComponent(o.body).replace(/^data=/,''));
+  ok(ov.includes('[out:json][timeout:15];(way(id:778););out tags center;'),'nur die OSM-Kennung geht für die Namen an Overpass: '+ov.join('|').slice(0,300));
+  const th=new Set(outbound.filter(o=>/tile\./.test(o.url)).map(o=>new URL(o.url).hostname));
+  assert.deepEqual([...th],['tile.openstreetmap.de'],'Kacheln nur vom Server mit lateinischer Beschriftung');
+  await page.click('#sr .psc');await page.waitForSelector('#pt');
+  await page.waitForFunction(()=>/Arun Amarin/.test(document.querySelector('#pd')?.textContent||''));
+  const v=await page.locator('#s2').innerText();
+  ok(/Wat Arun/.test(v)&&/Vor Ort: วัดอรุณ/.test(v)&&/Arun Amarin Road/.test(v)&&!/ถนน/.test(v),'Vorschau: Name englisch, Name vor Ort als Zusatz, Straße englisch: '+v);
+  await page.click('#pt');await page.waitForSelector('#dlg[open] [data-a=plan]');
+  const p=(await dbAll(page,'places')).find(x=>x.title==='Wat Arun');
+  ok(p&&p.local==='วัดอรุณ','Ort heißt englisch, der Name vor Ort bleibt gespeichert');
+  ok(/Name vor Ort: วัดอรุณ/.test(await page.locator('#dlg').innerText()),'Ortsblatt nennt den Namen vor Ort')});
+
  it('Datenschutz: nur Suchbegriff, Umkreis/Kategorie, Kennung und Koordinate gehen an die Dienste',async()=>{
   const bad=outbound.filter(o=>/Wellenreich|Thailand-Rundreise|Sonnencreme/.test(decodeURIComponent(o.body))&&o.url.includes('overpass'));
   ok(bad.length===0,'Overpass-Anfragen enthalten nur Kategorie, Muster, Umkreis oder Kennung: '+bad.map(b=>b.body).join('|').slice(0,200));
   const hosts=new Set(outbound.map(o=>new URL(o.url).hostname));
-  for(const h of hosts)ok(/^(photon\.komoot\.io|overpass-api\.de|de\.wikipedia\.org|upload\.wikimedia\.org|.*tile\.openstreetmap\.org)$/.test(h),'unerwarteter Host: '+h)});
+  for(const h of hosts)ok(/^(photon\.komoot\.io|overpass-api\.de|de\.wikipedia\.org|upload\.wikimedia\.org|tile\.openstreetmap\.de)$/.test(h),'unerwarteter Host: '+h)});
 });

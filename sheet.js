@@ -89,7 +89,7 @@ export async function sheet(kind,id){
  let b='',btn=ab('edit','pencil','Bearbeiten')+ab('del','trash','Löschen','dng');
  if(docUrl){URL.revokeObjectURL(docUrl);docUrl=null}
  if(kind==='place'){
-  const photo=photoUrl(r),Lns=[r.kind&&r.kind!=='Sonstiges'?esc(r.kind)+(r.fav?' · ★ Favorit':''):(r.fav?'★ Favorit':''),esc(r.cat||''),esc(r.address||''),r.hours&&'Öffnungszeiten: '+esc(r.hours),r.rating&&'Bewertung: ★ '+esc(r.rating)].filter(Boolean);
+  const photo=photoUrl(r),Lns=[r.kind&&r.kind!=='Sonstiges'?esc(r.kind)+(r.fav?' · ★ Favorit':''):(r.fav?'★ Favorit':''),esc(r.cat||''),r.local&&'Name vor Ort: '+esc(r.local),esc(r.address||''),r.hours&&'Öffnungszeiten: '+esc(r.hours),r.rating&&'Bewertung: ★ '+esc(r.rating)].filter(Boolean);
   if(r.phone)Lns.push(`<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>`);
   if(httpUrl(r.url))Lns.push(`<a href="${esc(r.url)}" target="_blank" rel="noopener">Website</a>`);
   if(httpUrl(r.link))Lns.push(`<a href="${esc(r.link)}" target="_blank" rel="noopener">Link</a>`);

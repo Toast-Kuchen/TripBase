@@ -17,7 +17,9 @@ const BANGKOK=[100.5018,13.7563],CM=[98.9853,18.7883];
 // Erfundene Teststadt „Beispielsee“ (47,80 N / 8,10 O) mit zwei Bädern, deren Namen nichts mit „Freibad“ zu tun haben.
 const BS=[8.1,47.8],bsFeat=()=>({type:'Feature',geometry:{type:'Point',coordinates:BS},properties:{name:'Beispielsee',osm_type:'R',osm_id:900,osm_key:'place',osm_value:'town',type:'city',city:'Beispielsee',country:'Deutschland',extent:[8.05,47.85,8.15,47.75]}});
 export const OVP={501:{type:'way',id:501,center:{lat:47.806,lon:8.104},tags:{name:'Wellenreich',leisure:'swimming_pool',website:'https://example.org/wellenreich','contact:phone':'+49 123 4567',opening_hours:'Mo-Su 10:00-19:00',wikipedia:'de:Wellenreich','addr:street':'Seestraße','addr:housenumber':'4','addr:postcode':'12345','addr:city':'Beispielsee'}},
- 502:{type:'node',id:502,lat:47.836,lon:8.1,tags:{name:'Seeblick Strandbad',leisure:'swimming_area'}}};
+ 502:{type:'node',id:502,lat:47.836,lon:8.1,tags:{name:'Seeblick Strandbad',leisure:'swimming_area'}},
+ // Name vor Ort nur Thai, englischer und lateinischer Name als Zusatz (wie in Bangkok üblich); Straße nur Thai, mit englischer Fassung
+ 778:{type:'way',id:778,center:{lat:13.7437,lon:100.4889},tags:{name:'วัดอรุณ','name:en':'Wat Arun',amenity:'place_of_worship','addr:street':'ถนนอรุณอมรินทร์','addr:street:en':'Arun Amarin Road','addr:city':'Bangkok'}}};
 const feat=(name,lon,lat,extra={})=>({type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:{name,osm_type:'N',osm_id:Math.abs(name.length*7919+lon|0),osm_value:'attraction',city:'Bangkok',country:'Thailand',...extra}});
 
 /** Spielt alle externen Dienste nach. Unbekannte externe Adressen schlagen fehl (und werden gemeldet). */
@@ -31,11 +33,14 @@ export async function mockExternal(ctx){
    if(/beispielsee/.test(q))return json(r,{features:[bsFeat()]});
    if(q.includes('chiang'))return json(r,{features:[feat('Chiang Mai',...CM,{osm_value:'city',city:'Chiang Mai'})]});
    if(lim===1||/^(bangkok|thailand)$/.test(q))return json(r,{features:[feat('Bangkok',...BANGKOK,{osm_value:'city'})]});
+   if(q.includes('wat arun'))return json(r,{features:[feat('วัดอรุณ',100.4889,13.7437,{osm_type:'W',osm_id:778,osm_value:'place_of_worship'})]});
    if(q.includes('wat pho'))return json(r,{features:[feat('Wat Pho',100.4930,13.7465,{street:'Maha Rat Road',housenumber:'2'})]});
    return json(r,{features:[feat('Bangkok',...BANGKOK,{osm_value:'city'})]})}
   if(h==='overpass-api.de'){const b=decodeURIComponent((r.request().postData()||'').replace(/^data=/,'')),nm=/"name"~"([^"]*)",i/.exec(b),id=/(?:way|node)\((\d+)\);out tags/.exec(b);
    if(/swimming_pool/.test(b))return json(r,{elements:[OVP[501],OVP[502]]});
-   if(nm){const re=new RegExp(nm[1],'i');return json(r,{elements:Object.values(OVP).filter(e=>re.test(e.tags.name))})}
+   const ids=[...b.matchAll(/(?:node|way|rel)\(id:([\d,]+)\)/g)].flatMap(m=>m[1].split(','));
+   if(ids.length)return json(r,{elements:ids.map(i=>OVP[i]).filter(Boolean)});
+   if(nm){const re=new RegExp(nm[1],'i');return json(r,{elements:Object.values(OVP).filter(e=>[e.tags.name,e.tags['name:en'],e.tags['name:de']].some(x=>x&&re.test(x)))})}
    if(id&&OVP[id[1]])return json(r,{elements:[OVP[id[1]]]});
    return json(r,{elements:[]})}
   if(h.endsWith('wikipedia.org')){const sq=decodeURIComponent(u.search);
@@ -47,7 +52,7 @@ export async function mockExternal(ctx){
   if(h==='api.open-meteo.com'){const d=[...Array(16)].map((_,i)=>new Date(Date.now()+i*864e5).toISOString().slice(0,10));
    return json(r,{daily:{time:d,temperature_2m_max:d.map(()=>33),temperature_2m_min:d.map(()=>25),precipitation_probability_max:d.map(()=>20),weathercode:d.map(()=>2)}})}
   if(/frankfurter|er-api/.test(h))return json(r,{base:'THB',rates:{EUR:0.026}});
-  if(h.endsWith('tile.openstreetmap.org'))return r.fulfill({status:200,contentType:'image/png',body:PNG});
+  if(h==='tile.openstreetmap.de')return r.fulfill({status:200,contentType:'image/png',body:PNG});
   return r.abort('failed')})}
 
 /** Startet Server + Browser. Rückgabe: {base, browser, ctx, page, errors, close}. */

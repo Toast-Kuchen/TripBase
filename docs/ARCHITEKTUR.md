@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.6.0, Datenschema 3.
+Stand: Version 6.7.0, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -133,6 +133,13 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 - **Bewertung** (`rank`): Kategorie-Treffer (OSM-Tag), Namensähnlichkeit (`sim`) und Nähe ergeben eine Punktzahl; Gruppe „Passt genau“ (Kategorie und höchstens 3 km vom genannten Ort, oder Name passt) und „Ähnlich / in der Nähe“. Jeder Treffer trägt eine Begründung (`why`), z. B. „Schwimmbad · 750 m von Beispielsee“.
 - **Dialog**: Karte mit nummerierten Pins (Leaflet, nur bei OSM-Treffern oder gesetztem „Google-Orte auf der Karte“), darunter Trefferkarten; Tippen öffnet die Vorschau (Karte, Webseite/Telefon/Zeiten aus OSM über `placeDetails`, Wikipedia-Foto und -Kurzbeschreibung über `wikiInfo`), erst „Diesen Ort übernehmen“ speichert (`savePlace`, das Foto wird jetzt lokal abgelegt). Google-Treffer (Proxy) erscheinen in derselben Liste ohne Gruppen.
 - **Gesendet wird**: Suchbegriff und Ortsname (Photon), Position nur als Gewichtung, Kategorie-Tags + Umkreis/Rahmen bzw. Namensmuster (Overpass), die OSM-Kennung des angetippten Treffers (Overpass), Position/Titel (Wikipedia). Keine neuen Hosts.
+
+## Kartensprache und Namen in lateinischer Schrift (seit 6.7.0)
+
+- **Kacheln**: `tiles(Lf,m)` in `ui.js` ist die einzige Stelle, die einen Kachelserver nennt (`https://tile.openstreetmap.de/{z}/{x}/{y}.png`, Beschriftung deutsch bzw. lateinisch umschrieben, die Schrift vor Ort steht daneben). `map.js` und die beiden Karten der Ortssuche (`places.js`) benutzen sie. Der Service Worker cacht keine Kacheln (fremde Herkunft).
+- **Namenswahl** (`placesearch.js`, rein): `nonLatin`, `pickName(tags)` → `{name,local,alt}`, `applyNames(hits,elemente)`; `fromOverpass` und `merge` führen den Namen vor Ort in `local`, andere Namen in `alt`; `rank` vergleicht den Suchbegriff mit allen. `qName` sucht auch in `name:de`, `name:en`, `int_name`, damit ein englischer Suchbegriff den Treffer findet.
+- **Photon-Treffer** haben nur einen Namen. `latin()` (`places.js`) sammelt die Treffer mit nichtlateinischem Namen und fragt Overpass **einmal** nach deren Kennungen (`qIds`, höchstens 30). Scheitert die Abfrage, bleibt es beim Namen vor Ort. `placeDetails` tauscht außerdem Name und Adresse, wenn die Einzelabfrage Besseres liefert.
+- **Gespeichert**: Ort.`local` (optional); Ortsblatt „Name vor Ort“, Vorschau „Vor Ort: …“.
 
 ## Mehrtägiges, Verbindungen, Packliste, Aufgaben (seit 6.6.0)
 

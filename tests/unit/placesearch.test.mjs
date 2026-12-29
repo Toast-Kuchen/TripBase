@@ -85,3 +85,48 @@ describe('Bewerten und gruppieren',()=>{
  it('ohne Kategorie: nur Photons erster Treffer darf völlig anders heißen',()=>{const r=P.rank([at('Qwx Kiosk',.001,0,{pr:.6}),at('Anderes',.002,0,{pr:1})],{q:'Seeblick',P:P.parseQuery('Seeblick'),center:C});assert.deepEqual(r.map(h=>h.name),['Anderes'])});
  it('Unpassendes fliegt raus',()=>{assert.equal(P.rank([at('Zahnarzt Dr. Weiß',.001,0,{osmKey:'amenity',osmVal:'dentist'})],{q:'Freibad Beispielsee',P:P.parseQuery('Freibad Beispielsee'),center:C,explicit:true}).length,0)});
 });
+
+// ---------- Namen in lateinischer Schrift (6.7.0); alle Namen sind erfunden ----------
+describe('Namen in lateinischer Schrift',()=>{
+ it('nonLatin erkennt Thai, Kyrillisch, Arabisch und Chinesisch, nicht Umlaute, Zahlen oder Satzzeichen',()=>{
+  for(const s of['วัดอรุณ','Москва','القاهرة','北京','Café Москва'])assert.equal(P.nonLatin(s),true,s);
+  for(const s of['Wat Arun','Café Müller','Łódź','Hôtel 24 & Spa','St. Pölten, 3100','',null,undefined])assert.equal(P.nonLatin(s),false,String(s))});
+ it('pickName: Thai vor Ort → englisch, Name vor Ort bleibt als Zusatz',()=>{
+  const n=P.pickName({name:'วัดอรุณ','name:en':'Wat Arun'});assert.equal(n.name,'Wat Arun');assert.equal(n.local,'วัดอรุณ');assert.deepEqual(n.alt,['Wat Arun'].filter(x=>x!==n.name).concat(['วัดอรุณ']))});
+ it('pickName: Deutsch vor Englisch vor international vor Umschrift, sonst der Name vor Ort',()=>{
+  assert.equal(P.pickName({name:'Москва','name:de':'Moskau','name:en':'Moscow'}).name,'Moskau');
+  assert.equal(P.pickName({name:'Москва','name:en':'Moscow',int_name:'Moskva'}).name,'Moscow');
+  assert.equal(P.pickName({name:'Москва',int_name:'Moskva'}).name,'Moskva');
+  assert.equal(P.pickName({name:'วัดโพธิ์','name:th-Latn':'Wat Pho'}).name,'Wat Pho');
+  const n=P.pickName({name:'กรุงเทพ'});assert.equal(n.name,'กรุงเทพ');assert.equal(n.local,'')});
+ it('pickName: lateinischer Name vor Ort bleibt; nur name:de geht vor; ein nichtlateinischer „Übersetzer“ wird nie gewählt',()=>{
+  assert.equal(P.pickName({name:'Lisboa','name:en':'Lisbon'}).name,'Lisboa');
+  const n=P.pickName({name:'Lisboa','name:de':'Lissabon'});assert.equal(n.name,'Lissabon');assert.equal(n.local,'Lisboa');
+  assert.equal(P.pickName({name:'Bangkok Bistro','name:en':'Bangkok Bistro'}).local,'');
+  assert.equal(P.pickName({name:'วัดอรุณ','name:en':'วัดอรุณ (English)'}).name,'วัดอรุณ');
+  assert.equal(P.pickName({'name:en':'Only English'}).name,'Only English');assert.equal(P.pickName({}).name,'')});
+ it('fromOverpass: Name englisch, Straße und Ort in lateinischer Fassung, local und alt gesetzt; ohne jeden Namen kein Treffer',()=>{
+  const h=P.fromOverpass({type:'way',id:778,center:{lat:13.74,lon:100.49},tags:{name:'วัดอรุณ','name:en':'Wat Arun',amenity:'place_of_worship','addr:street':'ถนนอรุณอมรินทร์','addr:street:en':'Arun Amarin Road','addr:housenumber':'34','addr:city':'กรุงเทพ','addr:city:en':'Bangkok','addr:postcode':'10600'}});
+  assert.equal(h.name,'Wat Arun');assert.equal(h.local,'วัดอรุณ');assert.ok(h.alt.includes('วัดอรุณ'));assert.equal(h.address,'Arun Amarin Road 34, 10600 Bangkok');assert.equal(h.place,'Bangkok');
+  const t=P.fromOverpass({type:'node',id:5,lat:1,lon:1,tags:{name:'ถนนเล็ก','addr:street':'ถนนเล็ก'}});assert.equal(t.address,'ถนนเล็ก','ohne lateinische Fassung bleibt der Wert vor Ort');
+  assert.equal(P.fromOverpass({type:'node',id:6,lat:1,lon:1,tags:{'name:en':'Nur Englisch',amenity:'cafe'}}).name,'Nur Englisch');
+  assert.equal(P.fromOverpass({type:'node',id:7,lat:1,lon:1,tags:{amenity:'cafe'}}),null)});
+ it('qIds: nur Kennungen, nach Art gruppiert; Ungültiges fliegt raus; ohne Kennung keine Abfrage',()=>{
+  assert.equal(P.qIds(['osm:W778','osm:N5','osm:W9','osm:R3']),'[out:json][timeout:15];(node(id:5);way(id:778,9);rel(id:3););out tags center;');
+  assert.equal(P.qIds(['google:x','osm:X1','',null]),null);assert.equal(P.qIds([]),null);assert.equal(P.qIds(),null)});
+ it('qName sucht auch in name:de, name:en und int_name (Muster nur einmal, kein Freitext außer dem Muster)',()=>{
+  const q=P.qName('Wat Arun',C);for(const k of['name','name:de','name:en','int_name'])assert.match(q,new RegExp(`nwr\\["${k}"~"w\\.\\?\\[a`));
+  assert.equal((q.match(/nwr\[/g)||[]).length,4);assert.match(q,/^\[out:json\]\[timeout:20\];\(.*\);out center 40;$/)});
+ it('applyNames: ersetzt nur nichtlateinische Photon-Namen mit passender Kennung und merkt den alten Namen',()=>{
+  const ph={placeId:'osm:W778',name:'วัดอรุณ',local:'',alt:[],src:'photon'},ok1={placeId:'osm:N1',name:'Wat Pho',src:'photon'},other={placeId:'osm:N2',name:'วัดอื่น',src:'photon'};
+  const r=P.applyNames([ph,ok1,other],[{type:'way',id:778,tags:{name:'วัดอรุณ','name:en':'Wat Arun'}},{type:'node',id:1,tags:{name:'Anders','name:en':'Other'}},{type:'node',id:2,tags:{name:'วัดอื่น'}}]);
+  assert.equal(r[0].name,'Wat Arun');assert.equal(r[0].local,'วัดอรุณ');assert.ok(r[0].alt.includes('วัดอรุณ')&&!r[0].alt.includes('Wat Arun'));
+  assert.equal(r[1].name,'Wat Pho','Lateinischer Name bleibt');assert.equal(r[2].name,'วัดอื่น','ohne lateinischen Namen bleibt der Name vor Ort');
+  assert.deepEqual(P.applyNames([ph],null),[ph]);assert.equal(ph.name,'วัดอรุณ','Eingabe bleibt unverändert')});
+ it('merge: Photon mit Namen vor Ort + Overpass mit englischem Namen ergibt einen Treffer mit englischem Namen',()=>{
+  const a={placeId:'osm:W778',name:'วัดอรุณ',lat:13.74,lon:100.49,src:'photon',local:'',alt:[]},b={placeId:'osm:W778',name:'Wat Arun',local:'วัดอรุณ',alt:['วัดอรุณ'],lat:13.74,lon:100.49,src:'overpass',website:'https://example.org/'};
+  const m=P.merge([a,b]);assert.equal(m.length,1);assert.equal(m[0].name,'Wat Arun');assert.equal(m[0].local,'วัดอรุณ');assert.equal(m[0].website,'https://example.org/');assert.ok(!m[0].alt.includes('Wat Arun'))});
+ it('rank: englischer Suchbegriff und Suchbegriff in Thai finden denselben Treffer (Namen vor Ort und in anderen Sprachen zählen mit)',()=>{
+  const h={placeId:'osm:W778',name:'Wat Arun',local:'วัดอรุณ',alt:['วัดอรุณ'],lat:13.74,lon:100.49,place:'Bangkok',src:'overpass',osmKey:'amenity',osmVal:'place_of_worship',category:'Gebetsstätte',kind:'Sehenswürdigkeit'},ctx={center:{lat:13.75,lon:100.5,name:'Bangkok'}};
+  for(const q of['Wat Arun','วัดอรุณ'])assert.equal(P.rank([h],{q,P:P.parseQuery(q),...ctx,explicit:true})[0]?.g,'A',q)});
+});

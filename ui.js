@@ -12,6 +12,9 @@ export const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 export const httpUrl=u=>typeof u==='string'&&/^https?:\/\//i.test(u);
 // fetch mit Zeitlimit (Standard 12 s), damit eine hängende Mobilverbindung die Oberfläche nicht dauerhaft blockiert.
 export const tfetch=(u,o={},ms=12000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
+/** Kartenhintergrund für alle Karten: OpenStreetMap Deutschland. Beschriftung deutsch bzw. in lateinischer Umschrift neben der Landesschrift
+ *  (tile.openstreetmap.org zeigt nur die Schrift vor Ort, in Thailand also nur Thai). Nur hier ändern; neue Hosts in tests/e2e/support.mjs und README nachziehen. */
+export const tiles=(Lf,m)=>Lf.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap-Mitwirkende'}).addTo(m);
 export const fd=d=>d?new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'numeric'}):'ohne Datum';
 export const fdw=d=>d?new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'}):'💡 Ideen (ohne Datum)';
 export const rows=(s,id)=>D.byTrip(s,id);
