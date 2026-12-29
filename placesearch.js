@@ -106,25 +106,44 @@ export const qCat=(cat,ref,r=6000,n=60)=>`[out:json][timeout:20];(${cat.t.map(t=
 const CLS={a:'[aä]',o:'[oö]',u:'[uü]',e:'[eé]',s:'(s|ß)'};
 /** Muster für „Aquafun“ → a.?q.?u.?a.?f.?u.?n: findet auch „Aqua Fun“, „Aqua-Fun“, mit Umlauten. */
 export const namePattern=s=>[...squash(s)].slice(0,40).map(c=>CLS[c]||c).join('.?');
-export const qName=(s,ref,r=15000,n=40)=>{const p=namePattern(s);return p?`[out:json][timeout:20];nwr["name"~"${p}",i]${areaQ(ref,r)};out center ${n};`:null};
+/** Namenssuche: im Namen vor Ort und in den deutschen, englischen und internationalen Namen (so findet „Wat Arun“ auch den Ort, dessen Name vor Ort Thai ist). */
+export const qName=(s,ref,r=15000,n=40)=>{const p=namePattern(s);if(!p)return null;const a=areaQ(ref,r);return`[out:json][timeout:20];(${['name','name:de','name:en','int_name'].map(k=>`nwr["${k}"~"${p}",i]${a};`).join('')});out center ${n};`};
 /** Einzelnen Ort nachladen (Webseite, Telefon, Zeiten): aus „osm:W123“. */
 export const qId=id=>{const m=/^osm:([NWR])(\d+)$/.exec(id||'');return m?`[out:json][timeout:15];${{N:'node',W:'way',R:'rel'}[m[1]]}(${m[2]});out tags center;`:null};
+/** Mehrere Orte auf einmal nachladen (nur die Kennungen), z. B. für deutsche oder englische Namen: aus „osm:W123“ usw. */
+export const qIds=ids=>{const g={N:[],W:[],R:[]};for(const id of ids||[]){const m=/^osm:([NWR])(\d+)$/.exec(id||'');if(m)g[m[1]].push(m[2])}
+ const p=[['node',g.N],['way',g.W],['rel',g.R]].filter(([,a])=>a.length).map(([k,a])=>`${k}(id:${a.join(',')});`).join('');return p?`[out:json][timeout:15];(${p});out tags center;`:null};
 
 // ---------- Treffer vereinheitlichen ----------
 const OK=['tourism','amenity','leisure','shop','natural','historic','railway','aeroway','aerialway'];
 const addr=(street,no,pc,city)=>[street&&(street+(no?' '+no:'')),[pc,city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+// ---------- Namen in lateinischer Schrift: Deutsch vor Englisch vor der Landesschrift ----------
+/** Enthält der Text Buchstaben außerhalb der lateinischen Schrift (Thai, Kyrillisch, Arabisch, Chinesisch …)? */
+export const nonLatin=s=>/(?![\p{Script=Latin}])\p{L}/u.test(String(s??''));
+/** Anzeigename aus OSM-Tags. Nichtlateinischer Name vor Ort: name:de, name:en, int_name oder eine Umschrift (name:xx-Latn), sonst der Name vor Ort.
+ *  Lateinischer Name vor Ort bleibt, nur name:de geht vor (wie bei Photon mit lang=de). local = Name vor Ort (nur wenn abweichend), alt = alle weiteren Namen zum Vergleichen. */
+export function pickName(t={}){
+ const loc=t.name||'',ok=x=>x&&!nonLatin(x),lk=Object.keys(t).find(k=>/^name:[a-z]{2,3}-Latn$/i.test(k)),alts=[t['name:de'],t['name:en'],t.int_name,lk&&t[lk]],all=[...alts,loc].filter(Boolean);
+ const name=(nonLatin(loc)?alts.find(ok):ok(t['name:de'])?t['name:de']:null)||loc||all.find(ok)||'';
+ return{name,local:loc&&loc!==name?loc:'',alt:[...new Set(all.filter(x=>x!==name))]}}
+/** Adressteil (Straße, Ort) in lateinischer Schrift, wenn der Wert vor Ort es nicht ist und eine deutsche oder englische Fassung getaggt ist. */
+const latTag=(t,k)=>{const v=t[k];return nonLatin(v)?[t[k+':de'],t[k+':en']].find(x=>x&&!nonLatin(x))||v:v};
+/** Ersetzt nichtlateinische Namen von Treffern durch die Namen der Overpass-Elemente mit gleicher Kennung; der alte Name wird zum Namen vor Ort. */
+export function applyNames(hits,els){
+ const by=new Map();for(const e of els||[]){const n=pickName(e?.tags||{});if(n.name&&!nonLatin(n.name))by.set(`osm:${(e.type||'n')[0].toUpperCase()}${e.id}`,n)}
+ return(hits||[]).map(h=>{const n=h&&nonLatin(h.name)?by.get(h.placeId):null;return n?{...h,name:n.name,local:h.local||h.name,alt:[...new Set([...(h.alt||[]),...n.alt,h.name])].filter(x=>x!==n.name)}:h})}
 /** Photon-Treffer (GeoJSON-Feature). i = Rang in der Antwort, n = Anzahl. */
 export function fromPhoton(f,i=0,n=1,q=''){
  const p=f?.properties||{},c=f?.geometry?.coordinates;if(!c||c.length<2)return null;
  const place=p.city||p.locality||p.district||p.county||'';
  return{placeId:p.osm_id!=null?`osm:${p.osm_type||'N'}${p.osm_id}`:'',name:p.name||[p.street,p.housenumber].filter(Boolean).join(' ')||q,place,region:[p.state,p.country].filter(Boolean).join(', '),
   address:addr(p.street,p.housenumber,p.postcode,p.city||p.locality||p.district),lat:c[1],lon:c[0],osmKey:p.osm_key||'',osmVal:p.osm_value||'',category:label(p.osm_value),kind:kindOf(p.osm_value),
-  pr:n>1?1-i/n:1,src:'photon'}}
-/** Overpass-Element (mit Tags und center). */
+  pr:n>1?1-i/n:1,src:'photon',local:'',alt:[]}}
+/** Overpass-Element (mit Tags und center). Der Name ist deutsch, englisch oder lateinisch umschrieben, wenn der Name vor Ort es nicht ist (siehe pickName); der Name vor Ort steht in local. */
 export function fromOverpass(e,near=''){
- const t=e?.tags||{},lat=e?.lat??e?.center?.lat,lon=e?.lon??e?.center?.lon;if(!t.name||lat==null||lon==null)return null;
+ const t=e?.tags||{},lat=e?.lat??e?.center?.lat,lon=e?.lon??e?.center?.lon,nm=pickName(t);if(!nm.name||lat==null||lon==null)return null;
  const k=OK.find(k=>t[k]),v=k?t[k]:'';
- return{placeId:`osm:${(e.type||'n')[0].toUpperCase()}${e.id}`,name:t.name,place:t['addr:city']||t['addr:suburb']||'',near,region:'',address:addr(t['addr:street'],t['addr:housenumber'],t['addr:postcode'],t['addr:city']),lat,lon,
+ return{placeId:`osm:${(e.type||'n')[0].toUpperCase()}${e.id}`,name:nm.name,local:nm.local,alt:nm.alt,place:latTag(t,'addr:city')||latTag(t,'addr:suburb')||'',near,region:'',address:addr(latTag(t,'addr:street'),t['addr:housenumber'],t['addr:postcode'],latTag(t,'addr:city')),lat,lon,
   website:t.website||t['contact:website']||'',phone:t.phone||t['contact:phone']||'',hours:t.opening_hours||'',osmKey:k||'',osmVal:v,category:label(v),kind:kindOf(v),wikipedia:t.wikipedia||'',desc:t.description||'',src:'overpass'}}
 /** Bezugsort aus Photon-Treffern: bevorzugt Orte/Gebiete (osm_key place/boundary), sonst – wenn nicht strict – der erste Treffer, der kein einzelnes Haus und keine Straße ist.
  *  Ergebnis {name,lat,lon,bbox,big,type}: bbox nur bei kleinen Gebieten, big = zu groß für eine Kategoriesuche (Land, Bundesland, Landkreis, riesige Fläche). */
@@ -136,12 +155,14 @@ export function refFromPhoton(features,strict=false){
  return{name:p.name||'',lat:c[1],lon:c[0],bbox,big,type:p.type||''}}
 
 // ---------- Zusammenführen, bewerten, gruppieren ----------
-const FILL=['website','phone','hours','address','place','near','region','osmKey','osmVal','category','wikipedia','desc'];
+const FILL=['website','phone','hours','address','place','near','region','osmKey','osmVal','category','wikipedia','desc','local'];
 /** Doppelte (gleiche Kennung oder gleicher Name nahe beieinander) zusammenlegen; fehlende Angaben werden ergänzt. */
 export function merge(list){
  const out=[];for(const h of list.filter(Boolean)){
   const d=out.find(o=>(o.placeId&&o.placeId===h.placeId)||(squash(o.name)===squash(h.name)&&(dist(o,h)??99)<.25));
-  if(d){for(const k of FILL)if(!d[k]&&h[k])d[k]=h[k];if(h.pr!=null)d.pr=Math.max(d.pr??0,h.pr);if(h.src&&!d.src.includes(h.src))d.src+='+'+h.src}
+  if(d){for(const k of FILL)if(!d[k]&&h[k])d[k]=h[k];if(h.pr!=null)d.pr=Math.max(d.pr??0,h.pr);if(h.src&&!d.src.includes(h.src))d.src+='+'+h.src;
+   if(nonLatin(d.name)&&h.name&&!nonLatin(h.name)){d.local||=d.name;d.name=h.name} // Photon kennt nur den Namen vor Ort, Overpass hat ihn auch deutsch oder englisch
+   d.alt=[...new Set([...(d.alt||[]),...(h.alt||[]),h.name,h.local].filter(x=>x&&x!==d.name))]}
   else out.push({...h})}
  return out}
 /** Bewertet Treffer (score 0..1), ordnet sie in Gruppen (g:'A' passt zur Suche, 'B' ähnlich / in der Nähe), begründet sie (why) und sortiert.
@@ -149,8 +170,8 @@ export function merge(list){
 export function rank(hits,{q,P,center=null,explicit=false}={}){
  const sc=explicit||P?.cat?6:150,cn=center?.name||'';
  const out=[];for(const h of hits){
-  const d=dist(center,h),ps=d==null?.5:Math.exp(-d/sc),txt=`${h.name} ${h.place||h.near||''}`;
-  const ns=P?.cat?sim(P.what,h.name):sim(q,txt);
+  const d=dist(center,h),ps=d==null?.5:Math.exp(-d/sc),nms=[h.name,h.local,...(h.alt||[])].filter(Boolean); // auch die Namen vor Ort und in anderen Sprachen vergleichen
+  const ns=Math.max(...nms.map(n=>P?.cat?sim(P.what,n):sim(q,`${n} ${h.place||h.near||''}`)));
   const cs=inCat(h,P?.cat)?1:P?.cat&&P.cat.w.some(w=>squash(h.name).includes(squash(w)))?.6:0;
   if(P?.cat&&d!=null&&d>15)continue;
   let s,g;

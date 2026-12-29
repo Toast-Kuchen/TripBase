@@ -1,6 +1,6 @@
 # Bekannte Einschränkungen und offene Punkte
 
-Stand: Version 6.6.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht Überprüftes, (B) Plattformgrenzen, (C) technische Grenzen der App und (D) bewusst nicht Umgesetztes.
+Stand: Version 6.7.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht Überprüftes, (B) Plattformgrenzen, (C) technische Grenzen der App und (D) bewusst nicht Umgesetztes.
 
 ## A. Nicht überprüft
 
@@ -46,6 +46,8 @@ Stand: Version 6.6.0. Diese Liste soll nichts beschönigen. Sie trennt (A) nicht
 19. **Mehrtägige Aktivitäten in der Timeline:** Der Starttag wird als Block bis 24 Uhr gezeichnet (wie ein Nachtflug); Zwischentage erscheinen als schlanke Zeile „läuft“. Zwei mehrtägige Ausflüge zur selben Zeit werden als Überschneidung gemeldet, einzelne Termine innerhalb eines Ausflugs nicht.
 20. **Packliste teilen** geht als Text oder PDF über das Teilen-Menü des Geräts (ohne dieses: Zwischenablage). Das ist eine Momentaufnahme; ein gemeinsames, live abgeglichenes Abhaken gibt es nicht (keine Konten, kein Server). Die Kategorien sind alphabetisch sortiert, eine eigene Reihenfolge lässt sich nicht einstellen.
 21. **Aufgaben vor der Reise** haben kein Vorlagen-Set (Reisepass, Visum, Impfungen …) und kein „X Wochen vor Abreise“; das Datum wird von Hand gewählt.
+22. **Kartensprache (6.7.0):** Die Kacheln von tile.openstreetmap.de zeigen deutsche bzw. umschriebene Namen **neben** der Schrift vor Ort, nicht anstelle davon; wo OSM keinen lateinischen Namen führt, steht dort nur die Schrift vor Ort. Die Nutzungsbedingungen des Anbieters (FOSSGIS) konnten bei der Umstellung nicht gelesen werden (die Seite war nicht abrufbar); bekannt ist nur die Aussage im OSM-Wiki (kostenlos, spendenfinanziert, gewerbliche und stark belastende Nutzung eingeschränkt). Für private Nutzung dieser App erwartet, aber nicht geprüft. Kachel-Anbieter mit Schlüssel (CARTO, MapTiler, Stadia) sind bewusst ausgeschlossen.
+23. **Namen und Adressen in Suche und Ortsblatt (6.7.0):** Englisch/Deutsch gibt es nur, wo OSM ein `name:en`/`name:de`/`int_name` (bzw. `addr:*:en`) führt. Straßen ohne solche Angabe bleiben in Thai, Kyrillisch usw. Photon-Treffer bekommen den lateinischen Namen nur über die zusätzliche Overpass-Abfrage (öffentliche OSM-Kennungen der betroffenen Treffer); ist Overpass nicht erreichbar, bleibt der Name vor Ort. Die Namenslogik ist gegen erfundene Daten getestet, **nicht** gegen echte Antworten der Dienste und nicht auf einem iPhone.
 
 ## D. Bewusst nicht umgesetzt (Version 2 und später laut Auftrag)
 

@@ -2,7 +2,7 @@
 import*as D from './db.js';
 import*as L from './lib.js';
 import*as PS from './placesearch.js';
-import{$,esc,tfetch,rows,S,toast,rd,shrink,form,route,httpUrl}from './ui.js';
+import{$,esc,tfetch,rows,S,toast,rd,shrink,form,route,httpUrl,tiles}from './ui.js';
 import{ic,typeIc}from './icons.js';
 
 // ---------- OpenStreetMap: Photon (Namen/Adressen) und Overpass (Kategorien, Namen, Einzelorte) ----------
@@ -14,6 +14,10 @@ const overpass=async q=>(await(await tfetch('https://overpass-api.de/api/interpr
 const HC={};
 /** Bezugsort (Reiseziel, Stadt …) samt Rahmen; Fehler werden nicht gemerkt. */
 export const hintOf=async a=>HC[a]||(HC[a]=PS.refFromPhoton(await photon(a,3)));
+/** Photon kennt nur den Namen vor Ort (oder name:de). Für Treffer mit nichtlateinischem Namen (Thai, Kyrillisch …) werden die deutschen und englischen Namen einmal bei Overpass nachgeladen
+ *  (gesendet werden nur die OSM-Kennungen dieser Treffer). Schlägt das fehl, bleibt der Name vor Ort. */
+const latin=async hs=>{const q=PS.qIds([...new Set(hs.filter(h=>h&&h.src==='photon'&&PS.nonLatin(h.name)).map(h=>h.placeId))].slice(0,30));
+ if(!q)return hs;try{return PS.applyNames(hs,await overpass(q))}catch{return hs}};
 /** Freie Suche über OpenStreetMap. hint = Bezugsort {name,lat,lon,bbox,big} (weich: nur Hinweis, nichts wird ausgeschlossen), strong = Bezug ausdrücklich gewählt.
  *  Nennt der Suchbegriff selbst einen Ort („Freibad Schluchsee“), gilt dieser. Liefert {hits,center,ref,P,note,info}; wirft nur, wenn kein Dienst erreichbar war. */
 export async function findPlaces(q,hint=null,strong=false){
@@ -24,11 +28,11 @@ export async function findPlaces(q,hint=null,strong=false){
  const fp=x=>(x||[]).map((f,i,a)=>PS.fromPhoton(f,i,a.length,q)),fo=(x,n)=>(x||[]).map(e=>PS.fromOverpass(e,n));
  if(P.cat&&!area)note=`Tipp: Ort dazu schreiben, z. B. „${P.catWord} in …“, dann wird dort gesucht.`;
  const[ph,oc,on]=await Promise.all([T(photon(q,15,center)),P.cat&&area?T(overpass(PS.qCat(P.cat,area,strong&&!ref?3000:5000))):null,!P.cat&&ref&&PS.qName(name,ref)?T(overpass(PS.qName(name,ref,15000))):null]);
- let hits=[...fp(ph),...fo(oc,area?.name),...fo(on,ref?.name)];
+ let hits=await latin([...fp(ph),...fo(oc,area?.name),...fo(on,ref?.name)]);
  const run=()=>PS.rank(PS.merge(hits),{q,P,center,explicit:!!ref||strong});let r=run();
  if(!P.cat&&!ref&&area&&!r.some(h=>PS.sim(q,h.name)>=.8)){const e=await T(overpass(PS.qName(q,area,25000)));if(e){hits=[...hits,...fo(e,area.name)];r=run()}}
  if(!r.length)for(const v of PS.variants(q).slice(0,2)){const f=await T(photon(v,10,center)),e=area&&PS.qName(v,area)?await T(overpass(PS.qName(v,area,25000))):null;
-  hits=[...hits,...(f||[]).map((x,i,a)=>PS.fromPhoton(x,i,a.length,v)),...fo(e,area?.name)];r=run();if(r.length){note='Keine genauen Treffer, aber ähnlich geschriebene:';break}}
+  hits=await latin([...hits,...(f||[]).map((x,i,a)=>PS.fromPhoton(x,i,a.length,v)),...fo(e,area?.name)]);r=run();if(r.length){note='Keine genauen Treffer, aber ähnlich geschriebene:';break}}
  if(!ok&&bad)throw new Error('Netz');
  const info=ref?`Gesucht rund um ${ref.name}`:center?(strong?`Gesucht bei ${center.name}`:`Reiseziel „${center.name}“ nur als Hinweis: Nahes zuerst`):'Überall gesucht';
  return{hits:r,center,ref,P,note,info}}
@@ -39,7 +43,9 @@ export async function placeDetails(h){
  const q=PS.qId(h.placeId);if(!q||!navigator.onLine)return h;
  if(!DC.has(h.placeId))DC.set(h.placeId,overpass(q).then(e=>e[0]?PS.fromOverpass(e[0]):null,()=>{DC.delete(h.placeId);return null}));
  const o=await DC.get(h.placeId);if(!o)return h;const m={...h};
- for(const k of['website','phone','hours','wikipedia','desc','address'])if(!m[k]&&o[k])m[k]=o[k];return m}
+ if(PS.nonLatin(m.name)&&o.name&&!PS.nonLatin(o.name)){m.local||=m.name;m.name=o.name}
+ if(o.address&&!PS.nonLatin(o.address)&&(!m.address||PS.nonLatin(m.address)||o.address.length>m.address.length))m.address=o.address; // Photon kennt oft nur Ort oder Straße vor Ort
+ for(const k of['website','phone','hours','wikipedia','desc','address','local'])if(!m[k]&&o[k])m[k]=o[k];return m}
 
 // ---------- Google Places über den eigenen Proxy (optional, siehe worker.js) ----------
 export async function googleSearch(q,area){
@@ -84,7 +90,7 @@ export async function backfill(list,store,query){
 export async function savePlace(tid,x){
  const ex=await rows('places',tid),f=ex.find(p=>(x.placeId&&p.placeId===x.placeId)||(p.title===x.name&&(p.address||'')===(x.address||'')));
  if(f){toast('Ort ist schon vorhanden.');return f}
- const p=await D.put('places',{tripId:tid,title:x.name,address:x.address,lat:x.lat,lon:x.lon,url:x.website,cat:x.category,placeId:x.placeId,hours:x.hours,phone:x.phone,
+ const p=await D.put('places',{tripId:tid,title:x.name,local:x.local||'',address:x.address,lat:x.lat,lon:x.lon,url:x.website,cat:x.category,placeId:x.placeId,hours:x.hours,phone:x.phone,
   rating:x.rating,photoRef:x.photo,src:x.source||'osm',updated:Date.now(),kind:L.KINDS.includes(x.kind)?x.kind:L.guessKind(x.category),fav:false});
  wikiPhoto(p,x.wiki);return p}
 
@@ -102,10 +108,9 @@ function searchDlg(t){return new Promise(async res=>{
   const s=st[+v.slice(1)];let h=s.lat!=null?{name:s.name,lat:s.lat,lon:s.lon,bbox:null,big:false}:null;
   if(!h)try{const r=await hintOf(`${s.name} ${t.dest||''}`.trim());h=r&&{...r,name:s.name}}catch{}return{area:s.name,hint:h,strong:true}};
  const kill=()=>{map?.remove();map=null;pm?.remove();pm=null};
- const tiles=m=>Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap-Mitwirkende'}).addTo(m);
  const card=(h,i)=>`<button class="psc" data-i="${i}"><span class="psn">${i+1}</span><span class="psx"><b>${esc(h.name)}</b><span class="mut">${esc(h.why||'')}</span>${h.address?`<small class="mut">${esc(h.address)}</small>`:''}</span>${typeIc(KD(h),18)}</button>`;
  const list=()=>{const A=rs.filter(h=>h.g!=='B'),B=rs.filter(h=>h.g==='B'),pt=(a,tl)=>a.length?(tl?`<h3>${tl}</h3>`:'')+a.map(h=>card(h,rs.indexOf(h))).join(''):'';return pt(A,B.length?'Passt genau':'')+pt(B,'Ähnlich / in der Nähe')};
- const drawMap=ref=>{const el=$('#psm');if(!el)return;map=Lf.map(el,{zoomControl:false,tap:false});tiles(map);const pts=[];
+ const drawMap=ref=>{const el=$('#psm');if(!el)return;map=Lf.map(el,{zoomControl:false,tap:false});tiles(Lf,map);const pts=[];
   rs.forEach((h,i)=>{if(h.lat==null)return;Lf.marker([h.lat,h.lon],{title:h.name,icon:Lf.divIcon({className:'stw',html:`<div class="stp">${i+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(map).on('click',()=>show(i));pts.push([h.lat,h.lon])});
   if(ref){Lf.circleMarker([ref.lat,ref.lon],{radius:7,color:'#444',weight:2,fill:false}).addTo(map);pts.push([ref.lat,ref.lon])}
   if(pts.length)map.fitBounds(pts,{padding:[26,26],maxZoom:16});setTimeout(()=>map&&map.invalidateSize(),0)};
@@ -116,15 +121,15 @@ function searchDlg(t){return new Promise(async res=>{
     +(rs.length?list():`<p class="mut">Keine Treffer. Schreibweise ändern${sc!=='all'?' oder überall suchen':''} – oder den Ort manuell anlegen.</p>${sc!=='all'?'<button id="sw" class="sm">Überall suchen</button>':''}`);
    $('#si').textContent=r.info||'';$('#sa2').textContent=src==='google'?'Ergebnisse: Google Places':'Ortsdaten © OpenStreetMap-Mitwirkende, Wikipedia';if(sh)drawMap(r.ref)}
   catch{$('#sr').innerHTML='<p class="mut">Suche nur online möglich. Du kannst den Ort manuell anlegen.</p>'}};
- const info=h=>[h.address&&['pin',esc(h.address)],httpUrl(h.website)&&['link',`<a href="${esc(h.website)}" target="_blank" rel="noopener">${esc(host(h.website))}</a>`],h.phone&&ctime(h.phone.split(/[;,]/)[0].trim())&&['phone',`<a href="tel:${ctime(h.phone.split(/[;,]/)[0].trim())}">${esc(h.phone.split(/[;,]/)[0].trim())}</a>`],h.hours&&['clock',`${esc(h.hours)} <span class="mut">(laut OpenStreetMap)</span>`]].filter(Boolean).map(([i,x])=>`<div class="psi">${ic(i,18)}<span>${x}</span></div>`).join('');
+ const info=h=>[h.local&&['info',`Vor Ort: ${esc(h.local)}`],h.address&&['pin',esc(h.address)],httpUrl(h.website)&&['link',`<a href="${esc(h.website)}" target="_blank" rel="noopener">${esc(host(h.website))}</a>`],h.phone&&ctime(h.phone.split(/[;,]/)[0].trim())&&['phone',`<a href="tel:${ctime(h.phone.split(/[;,]/)[0].trim())}">${esc(h.phone.split(/[;,]/)[0].trim())}</a>`],h.hours&&['clock',`${esc(h.hours)} <span class="mut">(laut OpenStreetMap)</span>`]].filter(Boolean).map(([i,x])=>`<div class="psi">${ic(i,18)}<span>${x}</span></div>`).join('');
  const wikiH=w=>(w.img?`<img class="ph" src="${esc(w.img)}" alt="">`:'')+(w.text?`<p>${esc(w.text)}</p>`:'')+`<div class="mut">Quelle: ${w.page?`<a href="${esc(w.page)}" target="_blank" rel="noopener">Wikipedia</a>`:'Wikipedia'} (CC BY-SA)</div>`;
  const show=async i=>{sel=i;let h=rs[i];const v=$('#s2'),ok=h.lat!=null&&Lf&&(src!=='google'||S.googleMap);
   v.innerHTML=`<div style="display:flex;gap:8px;align-items:center"><button class="ib" id="pb" aria-label="Zurück zur Liste">${ic('left')}</button><div style="min-width:0"><h2 style="margin:0">${esc(h.name)}</h2><div class="mut">${esc(h.why||'')}</div></div></div>
    <button class="pri" id="pt" style="width:100%;margin:10px 0">Diesen Ort übernehmen</button>${ok?'<div id="pmv" class="psm"></div>':''}<div id="pw">${src==='google'&&h.photo&&photoUrl({photoRef:h.photo})?`<img class="ph" src="${esc(photoUrl({photoRef:h.photo}))}" alt="">`:''}</div><div id="pd">${info(h)}</div>`;
   $('#s1').hidden=true;v.hidden=false;d.scrollTop=0;
-  if(ok){pm=Lf.map($('#pmv'),{zoomControl:false,tap:false}).setView([h.lat,h.lon],16);tiles(pm);Lf.marker([h.lat,h.lon],{icon:Lf.divIcon({className:'pinw',html:'<div class="pin"></div>',iconSize:[22,22],iconAnchor:[11,22]})}).addTo(pm);setTimeout(()=>pm&&pm.invalidateSize(),0)}
+  if(ok){pm=Lf.map($('#pmv'),{zoomControl:false,tap:false}).setView([h.lat,h.lon],16);tiles(Lf,pm);Lf.marker([h.lat,h.lon],{icon:Lf.divIcon({className:'pinw',html:'<div class="pin"></div>',iconSize:[22,22],iconAnchor:[11,22]})}).addTo(pm);setTimeout(()=>pm&&pm.invalidateSize(),0)}
   if(src==='google')return;
-  try{h=rs[i]=await placeDetails(h);if(sel!==i)return;$('#pd').innerHTML=info(h);
+  try{h=rs[i]=await placeDetails(h);if(sel!==i)return;$('#pd').innerHTML=info(h);const hn=v.querySelector('h2');if(hn)hn.textContent=h.name;
    const w=await wikiInfo(h);if(sel!==i||!w)return;h.wiki=w;$('#pw').innerHTML=wikiH(w)}catch{}};
  const back=()=>{sel=-1;pm?.remove();pm=null;$('#s2').hidden=true;$('#s1').hidden=false;setTimeout(()=>map&&map.invalidateSize(),0)};
  d.onclick=async e=>{const b=e.target.closest('button');if(!b)return;

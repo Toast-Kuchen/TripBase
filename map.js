@@ -1,6 +1,6 @@
 // Interaktive Karte (Leaflet) mit Pins für Orte und Stationen. Kacheln brauchen Internet; gespeicherte Pins bleiben offline.
 import*as L2 from './lib.js';
-import{esc,rows,S,card}from './ui.js';
+import{esc,rows,S,card,tiles}from './ui.js';
 import{backfill}from './places.js';
 import{sheet}from './sheet.js';
 
@@ -25,7 +25,7 @@ export async function mapTab(c,t){
  if(!pl.length&&!stp.length)return;
  if(!Lf){const m=c.querySelector('#lmap');if(m)m.outerHTML='<p class="warn">Kartenbibliothek nicht geladen. Die Orte stehen in der Liste.</p>';return}
  const map=Lf.map('lmap',{zoomControl:true,tap:false});current=map;
- Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap-Mitwirkende'}).addTo(map);
+ tiles(Lf,map);
  const pts=[];
  for(const p of pl){const m=Lf.marker([p.lat,p.lon],{title:p.title,icon:Lf.divIcon({className:'pinw',html:'<div class="pin"></div>',iconSize:[22,22],iconAnchor:[11,22]})}).addTo(map);m.on('click',()=>sheet('place',p.id));pts.push([p.lat,p.lon])}
  stp.forEach((s,i)=>{const m=Lf.marker([s.lat,s.lon],{title:s.name,icon:Lf.divIcon({className:'stw',html:`<div class="stp">${i+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(map);m.on('click',()=>sheet('station',s.id));pts.push([s.lat,s.lon])});

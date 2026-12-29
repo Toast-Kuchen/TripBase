@@ -288,7 +288,7 @@ describe('Reiseplaner im Browser',()=>{
 
  it('Datenschutz: gesendet werden nur Suchbegriffe, Orte und Währungscodes',async()=>{
   const hosts=new Set(outbound.map(o=>new URL(o.url).hostname));
-  const allowed=/^(photon\.komoot\.io|overpass-api\.de|.*wikipedia\.org|commons\.wikimedia\.org|upload\.wikimedia\.org|geocoding-api\.open-meteo\.com|api\.open-meteo\.com|api\.frankfurter\.(dev|app)|open\.er-api\.com|.*tile\.openstreetmap\.org)$/;
+  const allowed=/^(photon\.komoot\.io|overpass-api\.de|.*wikipedia\.org|commons\.wikimedia\.org|upload\.wikimedia\.org|geocoding-api\.open-meteo\.com|api\.open-meteo\.com|api\.frankfurter\.(dev|app)|open\.er-api\.com|tile\.openstreetmap\.de)$/;
   for(const h of hosts)ok(allowed.test(h),'unerwarteter Host: '+h);
   const secrets=['Touristenpolizei','ABC123','Sonnencreme','Ticket FRA','geheim'];
   for(const o of outbound)for(const s of secrets)ok(!(o.url+o.body).includes(s),`„${s}“ darf nie gesendet werden (${o.url})`)});
