@@ -9,7 +9,7 @@ import{sheet,edit,taskForm,stationForm,infoForm,attachDoc,INFO_CATS}from './shee
 import{mapTab}from './map.js';
 import{searchPlace,photoUrl,backfill,coverPicker,coverCandidates,setCover}from './places.js';
 import{weather,refreshRates}from './extras.js';
-import{shareDialog}from './share.js';
+import{shareDialog,sharePacking}from './share.js';
 import{remindersCard,wireAck}from './reminders.js';
 
 export const TB=[['ov','Übersicht','dash'],['items','Plan','cal'],['places','Orte & Ideen','pin'],['map','Karte','map'],['bookings','Buchungen','ticket'],['docs','Dokumente','clip'],['infos','Infos','info'],['more','Mehr','dots']];
@@ -172,14 +172,29 @@ TABS.stations=async(c,t)=>{
   +(st.map(s=>card('station',s.id,ic('pin',16)+' '+esc(s.name),(s.start?fd(s.start)+(s.end&&s.end!==s.start?' – '+fd(s.end):''):'ohne Zeitraum')+(s.lat==null?' · <span class="warn">ohne Position</span>':''),s.img?`<img class="th" src="${s.img}" alt="">`:'')).join('')||'<p class="mut">Noch keine Stationen. Tippe auf +.</p>')+fab};
 
 TABS.tasks=async(c,t)=>{
- const[tk,st]=await Promise.all([rows('tasks',t.id),rows('stations',t.id)]),sn=id=>st.find(s=>s.id===id)?.name;
- tk.sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9'));
- c.innerHTML=back(t)+'<h2>Aufgaben</h2>'+sum(tk.length?`${tk.filter(x=>!x.done).length} offen`:'',tk.some(x=>x.done)?`${tk.filter(x=>x.done).length} erledigt`:'',tk.some(x=>!x.done&&x.due&&x.due<L.todayStr())?`<span class="warn">${tk.filter(x=>!x.done&&x.due&&x.due<L.todayStr()).length} überfällig</span>`:'')+(tk.map(x=>card('task',x.id,`<span class="${x.done?'done':''}">${esc(x.title)}</span>`,[x.due?'fällig '+fd(x.due):'',sn(x.stationId)?ic('pin',14)+' '+esc(sn(x.stationId)):'',x.remind?ic('bell',14):''].filter(Boolean).join(' · '),`<input type="checkbox" data-c="tasks:${x.id}"${x.done?' checked':''} aria-label="erledigt">`)).join('')||'<p class="mut">Keine Aufgaben.</p>')+fab};
+ const[tk,st]=await Promise.all([rows('tasks',t.id),rows('stations',t.id)]),sn=id=>st.find(s=>s.id===id)?.name,today=L.todayStr();
+ tk.sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||a.title.localeCompare(b.title,'de'));
+ // Gruppen: Aufgaben vor, auf und nach der Reise, ohne Termin, erledigt (Überschriften nur, wenn es mehr als eine Gruppe gibt)
+ const NM={vor:'Vor der Reise',auf:'Auf der Reise',nach:'Nach der Reise',ohne:'Ohne Termin',fertig:'Erledigt'},ph=x=>x.done?'fertig':L.taskPhase(x.due,t),used=Object.keys(NM).filter(k=>tk.some(x=>ph(x)===k));
+ const od=x=>!x.done&&x.due&&x.due<today,one=x=>{const ld=x.done?'':L.taskLead(x.due,t);
+  return card('task',x.id,`<span class="${x.done?'done':''}">${esc(x.title)}</span>`,[x.due?'fällig '+fd(x.due)+(ld?' · '+ld:''):'',od(x)?'<span class="warn">überfällig</span>':'',sn(x.stationId)?ic('pin',14)+' '+esc(sn(x.stationId)):'',x.remind?ic('bell',14):''].filter(Boolean).join(' · '),`<input type="checkbox" data-c="tasks:${x.id}"${x.done?' checked':''} aria-label="erledigt">`)};
+ c.innerHTML=back(t)+'<h2>Aufgaben</h2>'+sum(tk.length?`${tk.filter(x=>!x.done).length} offen`:'',tk.some(x=>x.done)?`${tk.filter(x=>x.done).length} erledigt`:'',tk.some(od)?`<span class="warn">${tk.filter(od).length} überfällig</span>`:'')
+  +(used.map(k=>(used.length>1?`<h3>${NM[k]} <span class="mut">${tk.filter(x=>ph(x)===k).length}</span></h3>`:'')+tk.filter(x=>ph(x)===k).map(one).join('')).join('')||'<p class="mut">Keine Aufgaben. Auch Aufgaben vor der Reise (Reisepass, Visum, Impfungen) lassen sich mit Datum anlegen.</p>')+fab};
 
 TABS.packing=async(c,t)=>{
- const pk=(await rows('packing',t.id)).sort((a,b)=>((a.cat||'')+a.title).localeCompare((b.cat||'')+b.title));let last;
- c.innerHTML=back(t)+`<div class="row"><h2>Packliste</h2><button class="sm" id="pm">${ic('dots',18)} Vorlagen</button></div>`+sum(pk.length?`${pk.filter(x=>x.done).length} von ${pk.length} gepackt`:'')
-  +(pk.map(x=>{const h=x.cat!==last?`<h3>${esc(x.cat||'Sonstiges')}</h3>`:'';last=x.cat;return h+card('pack',x.id,`<span class="${x.done?'done':''}">${esc(x.title)}</span>`,'',`<input type="checkbox" data-c="packing:${x.id}"${x.done?' checked':''} aria-label="eingepackt">`)}).join('')||'<p class="mut">Noch leer.</p>')+fab;
+ const pk=await rows('packing',t.id),G=L.packGroups(pk),key='packClosed:'+t.id;
+ let closed;try{closed=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{closed=new Set}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify([...closed]))}catch{}};
+ // Kategorien sind ein- und ausklappbar (Zustand je Reise gemerkt, übersteht das Neuzeichnen beim Abhaken)
+ const grp=g=>`<details class="pkg" data-g="${esc(g.id)}"${closed.has(g.id)?'':' open'}><summary class="pks"><span class="pkn">${esc(g.cat)}</span><span class="pkc${g.done===g.total?' ok':''}">${g.done}/${g.total}</span>${ic('right',18)}</summary>`
+  +g.items.map(x=>card('pack',x.id,`<span class="${x.done?'done':''}">${esc(x.title)}</span>`,'',`<input type="checkbox" data-c="packing:${x.id}"${x.done?' checked':''} aria-label="eingepackt">`)).join('')+'</details>';
+ c.innerHTML=back(t)+`<div class="row"><h2>Packliste</h2><span class="row pkb"><button class="sm" id="ps">${ic('share',18)} Teilen</button><button class="sm" id="pm">${ic('dots',18)} Vorlagen</button></span></div>`+sum(pk.length?`${pk.filter(x=>x.done).length} von ${pk.length} gepackt`:'')
+  +(G.length>1?`<div class="pka"><button class="sm" id="pa"></button></div>`:'')
+  +(G.map(grp).join('')||'<p class="mut">Noch leer.</p>')+fab;
+ const ds=[...c.querySelectorAll('.pkg')],pa=$('#pa'),lab=()=>{if(pa)pa.textContent=ds.some(d=>d.open)?'Alle einklappen':'Alle ausklappen'};lab();
+ ds.forEach(d=>d.ontoggle=()=>{if(d.open)closed.delete(d.dataset.g);else closed.add(d.dataset.g);save();lab()});
+ if(pa)pa.onclick=()=>{const open=ds.some(d=>d.open);ds.forEach(d=>{d.open=!open})}; // löst je Kategorie „toggle“ aus, das speichert
+ $('#ps').onclick=async()=>{const k=await menu('Packliste teilen',[{k:'all',i:'share',l:'Ganze Liste als Text',s:'Nach Kategorien, mit Häkchen'},{k:'open',i:'list',l:'Nur noch Einzupackendes',s:'Als Text'},{k:'pdf',i:'note',l:'Ganze Liste als PDF'}]);if(k)await sharePacking(t,pk,k)};
  const tp=async()=>(await D.get('settings','tpl'))?.v||{};
  const sv=async()=>{const n=prompt('Name der Vorlage');if(!n)return;const V=await tp();if(V[n]&&!confirm(`Vorlage „${n}“ überschreiben?`))return;V[n]=pk.map(({title,cat})=>({title,cat:cat||''}));await D.put('settings',{id:'tpl',v:V});toast('Vorlage gespeichert.')};
  // Anwenden erzeugt unabhängige Kopien; die Vorlage bleibt unverändert

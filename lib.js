@@ -17,12 +17,17 @@ export const nowMin=(now=new Date())=>toMin(todayStr(now),`${p2(now.getHours())}
 export const daysUntil=(d,today=todayStr())=>Math.round((toMin(d)-toMin(today))/1440);
 
 export const NO_PLAN=['Idee','Unterkunft','Mietwagen','Hinweis','Aufgabe'];
+/** Verkehrsmittel: mehrtägig heißt hier „Ankunft am nächsten Tag“ (Nachtflug), nicht „läuft mehrere Tage“. */
+export const TRANSPORT=['Flug','Zug','Bus','Fähre','Transfer'];
+/** Rahmen-Eintrag: läuft über mehrere Tage und ist kein Verkehrsmittel (z. B. Ausflug mit Übernachtung). Andere Einträge an diesen Tagen sind kein Widerspruch. */
+export const isFrame=i=>!!(i&&i.date&&i.endDate&&i.endDate>i.date&&!TRANSPORT.includes(i.type));
 
 // ---------------------------------------------------------------- Plan
 /** Plan-Einträge, die sich zeitlich überschneiden (Menge von IDs). */
 export function overlaps(items){
- const L=items.filter(i=>i.date&&i.time&&!NO_PLAN.includes(i.type)).map(i=>{const s=toMin(i.date,i.time);return{id:i.id,s,e:i.end?toMin(i.endDate||i.date,i.end):s+(i.dur||0)}}),r=new Set;
- L.forEach(a=>L.forEach(b=>{if(a.id<b.id&&a.s<b.e&&b.s<a.e)r.add(a.id).add(b.id)}));return r}
+ const L=items.filter(i=>i.date&&i.time&&!NO_PLAN.includes(i.type)).map(i=>{const s=toMin(i.date,i.time);return{id:i.id,s,f:isFrame(i),e:i.end?toMin(i.endDate||i.date,i.end):s+(i.dur||0)}}),r=new Set;
+ // Rahmen-Einträge (mehrtägiger Ausflug) werden nur untereinander verglichen, nicht mit Einträgen innerhalb des Ausflugs
+ L.forEach(a=>L.forEach(b=>{if(a.id<b.id&&a.f===b.f&&a.s<b.e&&b.s<a.e)r.add(a.id).add(b.id)}));return r}
 
 /** Zeilen je Tag: mehrtägige Einträge erscheinen am Start (s), an Zwischentagen (c) und am Ende (e). Einträge ohne Datum: d=''. */
 export function expand(items,extra=[]){
@@ -41,11 +46,13 @@ export const taskRows=tasks=>tasks.filter(t=>t.due&&!t.done).map(t=>({i:{...t,ty
 export function rlabel(r){
  const i=r.i,ac=i.type==='Unterkunft';
  if(r.k==='c')return ac?'Übernachtung':'läuft';
- if(r.k==='e')return(ac?'Check-out ':'Ankunft ')+(i.end||'');
+ if(r.k==='e')return(ac?'Check-out ':i.type==='Mietwagen'?'Rückgabe ':TRANSPORT.includes(i.type)?'Ankunft ':'Ende ')+(i.end||'');
  return i.endDate&&i.endDate>i.date?(ac?'Check-in ':'ab ')+(i.time||''):(i.time||'')+(i.end?'–'+i.end:'')}
 
 /** Tage zwischen zwei Datumstexten (b − a). */
 export const daysBetween=(a,b)=>Math.round((toMin(b)-toMin(a))/1440);
+/** Anzahl Nächte eines mehrtägigen Eintrags (0 ohne Enddatum). */
+export const nightsOf=i=>i&&i.date&&i.endDate&&i.endDate>i.date?daysBetween(i.date,i.endDate):0;
 
 /** Schlanke Zeile statt Karte im Tagesplan: mehrtägige Unterkünfte und Mietwagen (alle Tage) sowie Zwischentage anderer mehrtägiger Einträge.
  *  Liefert {lead,tail} (Text vorn fett, Text hinten gedämpft) oder null, wenn die Zeile eine normale Zeile bleibt. */
@@ -133,6 +140,75 @@ export const carryBooking=(o,type)=>{
  else if(!a&&b){n.segs=o.date?[{date:o.date,time:o.time||''}]:[];for(const k of['date','time','endDate','end'])delete n[k]}
  if(b||type==='Mietwagen')delete n.placeId; // dort gibt es kein Ortsfeld
  return n};
+// ---------------------------------------------------------------- Verbindungen (Flug, Zug …)
+const sameP=(x,y)=>{x=String(x||'').trim().toLowerCase();y=String(y||'').trim().toLowerCase();return!!x&&!!y&&(x===y||(x.length>=3&&y.length>=3&&(x.includes(y)||y.includes(x))))};
+const hmin=m=>m>=60?`${Math.floor(m/60)} h${m%60?' '+m%60+' min':''}`:`${m} min`;
+/** Anschlüsse zwischen aufeinanderfolgenden Teilstrecken einer Buchung. Zwei Strecken hängen zusammen, wenn die erste dort endet, wo die zweite beginnt,
+ *  höchstens eine Nacht (und 30 Stunden) dazwischen liegt und die zweite nicht einfach zurück zum Start führt (Tagesausflug, Wochenendreise).
+ *  Rückgabe: [{i (Index der ersten Strecke), at (Ort), gap (Minuten oder null), nights, night}]. */
+export function stopovers(segs){
+ const S=Array.isArray(segs)?segs:[],out=[];
+ for(let i=0;i+1<S.length;i++){const a=S[i],b=S[i+1],ad=a.endDate||a.date;
+  if(!ad||!b.date||!sameP(a.to,b.from)||sameP(b.to,a.from))continue;
+  const nights=daysBetween(ad,b.date),gap=a.end&&b.time?toMin(b.date,b.time)-toMin(ad,a.end):null;
+  if(nights<0||nights>1||(gap!=null&&(gap<0||gap>1800)))continue;
+  out.push({i,at:a.to,gap,nights,night:nights>0})}
+ return out}
+/** Ketten zusammenhängender Teilstrecken als Indexlisten, z. B. [[0,1],[2]]. */
+export function chains(segs){
+ const S=Array.isArray(segs)?segs:[],so=new Set(stopovers(S).map(x=>x.i)),out=[];
+ S.forEach((_,i)=>{if(i>0&&so.has(i-1))out.at(-1).push(i);else out.push([i])});return out}
+/** Titel einer Buchung mit Teilstrecken: Verbindung „A → B → C“, Hin- und Rückreise „A ⇄ B“, sonst „A → Z“. */
+export function segTitle(type,g){
+ const S=Array.isArray(g)?g:[];if(!S.length)return type;
+ const c=chains(S);
+ if(c.length===1)return`${type}: ${[S[0].from||'?',...S.map(x=>x.to||'?')].join(' → ')}`;
+ const a=S[0],z=S.at(-1),b=S[c[0].at(-1)];
+ return a.from&&b.to&&a.from===z.to?`${type}: ${a.from} ⇄ ${b.to}`:`${type}: ${a.from||'?'} → ${z.to||'?'}`}
+/** Text zu einem Anschluss: „Zwischenstopp in Bangkok · über Nacht · 13 h 40 min“. */
+export const stopLabel=x=>`Zwischenstopp in ${x.at||'?'}`+(x.night?' · über Nacht':'')+(x.gap!=null?' · '+hmin(x.gap):'');
+/** Kurztext für die Buchungsliste („Zwischenstopp in Bangkok über Nacht“, „2 Zwischenstopps“); leer ohne Anschluss. */
+export function stopSummary(segs){
+ const so=stopovers(segs);if(!so.length)return'';
+ if(so.length===1)return`Zwischenstopp in ${so[0].at||'?'}${so[0].night?' über Nacht':''}`;
+ const n=so.filter(x=>x.night).length;return`${so.length} Zwischenstopps${n?` (${n} über Nacht)`:''}`}
+/** Letzter Tag einer Buchung (Ankunft der letzten Teilstrecke bzw. Enddatum); leer, wenn es nur einen Tag gibt. */
+export const bookingEnd=b=>{const e=Array.isArray(b.segs)&&b.segs.length?(b.segs.at(-1).endDate||b.segs.at(-1).date):b.endDate;return e&&e>(b.date||b.segs?.[0]?.date||'')?e:''};
+/** Zuordnung Plan-Eintrag → Verbindung für die Anzeige: {pos,n,prev,next,nd,nt} (nd/nt = Datum/Uhrzeit der Weiterreise). Nur für Ketten mit mindestens zwei Strecken. */
+export function connMap(bookings,items){
+ const M=new Map();
+ for(const b of bookings||[]){if(b.status==='storniert'||!Array.isArray(b.segs))continue;
+  const so=stopovers(b.segs);if(!so.length)continue;
+  for(const ch of chains(b.segs)){if(ch.length<2)continue;
+   ch.forEach((si,k)=>{const it=(items||[]).find(x=>x.bookingId===b.id&&x.auto&&x.seg===si);if(!it)return;
+    const nx=b.segs[ch[k+1]];
+    M.set(it.id,{pos:k+1,n:ch.length,next:k<ch.length-1?so.find(x=>x.i===si):null,prev:k>0?so.find(x=>x.i===ch[k-1]):null,nd:nx?.date||'',nt:nx?.time||''})})}}
+ return M}
+
+// ---------------------------------------------------------------- Packliste, Aufgaben
+/** Packliste nach Kategorie gruppiert: [{id, cat (Anzeigename), items, done, total}]. Benannte Kategorien alphabetisch, „Sonstiges“ (ohne Kategorie) zuletzt; Stücke nach Titel. */
+export function packGroups(pk){
+ const M=new Map(),cmp=(a,b)=>String(a).localeCompare(String(b),'de');
+ for(const x of pk||[]){let c=String(x.cat||'').trim();if(c.toLowerCase()==='sonstiges')c='';const id=c.toLowerCase();
+  if(!M.has(id))M.set(id,{id,cat:c||'Sonstiges',items:[],done:0,total:0});
+  const g=M.get(id);g.items.push(x);g.total++;if(x.done)g.done++}
+ for(const g of M.values())g.items.sort((a,b)=>cmp(a.title,b.title));
+ return[...M.values()].sort((a,b)=>(a.id===''?1:0)-(b.id===''?1:0)||cmp(a.id,b.id))}
+const dmy=d=>d?d.split('-').reverse().join('.'):'';
+/** Packliste als Text zum Weitergeben (Nachrichten, Notizen): Kategorien mit ☐/☑. open = nur, was noch nicht eingepackt ist. */
+export function packText(trip,pk,{open=false}={}){
+ const L=[`Packliste${trip?.name?': '+trip.name:''}`];
+ if(trip?.start)L.push(dmy(trip.start)+(trip.end&&trip.end!==trip.start?' – '+dmy(trip.end):''));
+ const n=(pk||[]).length,d=(pk||[]).filter(x=>x.done).length;
+ L.push(open?`${n-d} von ${n} noch einzupacken`:`${d} von ${n} gepackt`);
+ for(const g of packGroups(pk)){const it=open?g.items.filter(x=>!x.done):g.items;if(!it.length)continue;
+  L.push('',`${g.cat} (${open?it.length+' offen':g.done+'/'+g.total})`,...it.map(x=>`${x.done?'☑':'☐'} ${x.title}`))}
+ return L.join('\n')}
+/** Zeitliche Einordnung einer Aufgabe zur Reise: vor (vor Reisebeginn), auf (während), nach, ohne (kein Datum). */
+export const taskPhase=(due,trip)=>!due?'ohne':due<trip.start?'vor':due>trip.end?'nach':'auf';
+/** „12 Tage vor Abreise“ für Aufgaben vor Reisebeginn, sonst leer. */
+export const taskLead=(due,trip)=>{if(!due||due>=trip.start)return'';const n=daysBetween(due,trip.start);return`${n} ${n===1?'Tag':'Tage'} vor Abreise`};
+
 export const REMIND_OPTS=[['','Keine Erinnerung'],['15','15 Minuten vorher'],['60','1 Stunde vorher'],['180','3 Stunden vorher'],['1440','1 Tag vorher'],['2880','2 Tage vorher'],['10080','1 Woche vorher']];
 const lead=v=>v===''||v==null||isNaN(+v)?null:+v;
 /** Alle konfigurierten Erinnerungen als Liste {key,tripId,title,at,...} (at = Wanduhr-Minuten), nach Zeit sortiert.

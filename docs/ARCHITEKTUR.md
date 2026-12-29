@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Version 6.5.0, Datenschema 3.
+Stand: Version 6.6.0, Datenschema 3.
 
 ## Entscheidung: v5 ausbauen statt neu bauen
 
@@ -133,6 +133,13 @@ ICS-Dateien enthalten „schwebende“ Zeiten ohne `TZID`: Der Kalender zeigt di
 - **Bewertung** (`rank`): Kategorie-Treffer (OSM-Tag), Namensähnlichkeit (`sim`) und Nähe ergeben eine Punktzahl; Gruppe „Passt genau“ (Kategorie und höchstens 3 km vom genannten Ort, oder Name passt) und „Ähnlich / in der Nähe“. Jeder Treffer trägt eine Begründung (`why`), z. B. „Schwimmbad · 750 m von Beispielsee“.
 - **Dialog**: Karte mit nummerierten Pins (Leaflet, nur bei OSM-Treffern oder gesetztem „Google-Orte auf der Karte“), darunter Trefferkarten; Tippen öffnet die Vorschau (Karte, Webseite/Telefon/Zeiten aus OSM über `placeDetails`, Wikipedia-Foto und -Kurzbeschreibung über `wikiInfo`), erst „Diesen Ort übernehmen“ speichert (`savePlace`, das Foto wird jetzt lokal abgelegt). Google-Treffer (Proxy) erscheinen in derselben Liste ohne Gruppen.
 - **Gesendet wird**: Suchbegriff und Ortsname (Photon), Position nur als Gewichtung, Kategorie-Tags + Umkreis/Rahmen bzw. Namensmuster (Overpass), die OSM-Kennung des angetippten Treffers (Overpass), Position/Titel (Wikipedia). Keine neuen Hosts.
+
+## Mehrtägiges, Verbindungen, Packliste, Aufgaben (seit 6.6.0)
+
+- **Mehrtägige Aktivitäten**: Das Buchungsformular zeigt „Ende am“ für alle Gruppen ohne Teilstrecken (Unterkunft, Mietwagen, Restaurant/Aktivität/Sonstiges; bei Restaurant wird das Ende beim Speichern gelöscht). Ein mehrtägiger Eintrag, der kein Verkehrsmittel ist, heißt *Rahmen-Eintrag* (`isFrame`): Überschneidungen werden nur zwischen Rahmen geprüft, der Kalender zeigt ihn an jedem Tag, der Plan nennt die Nächte. Plan-Zeilen je Tag (Start, „läuft“, Ende) und ICS kannten mehrtägige Einträge schon.
+- **Verbindungen** (reine Funktionen in `lib.js`, nichts wird gespeichert): `stopovers` erkennt Anschlüsse zwischen aufeinanderfolgenden Teilstrecken einer Buchung (gleicher Ort, höchstens eine Nacht und 30 Stunden, nicht zurück zum Startort), `chains` bildet daraus Ketten, `connMap` ordnet die Plan-Einträge zu. Anzeige: Plan („Teil 1 von 2“, Hinweiszeile `.cnl` bei Ankunft und Anschluss), Buchungsliste (Zeitraum, „Zwischenstopp in … über Nacht“), Detailblatt (Verbindung, Zwischenstopp je Teilstrecke), PDF.
+- **Packliste**: Kategorien als `<details>`, Zustand je Reise in localStorage; Teilen als Text oder PDF (`sharePacking`), außerdem als Abschnitt im Reise-PDF.
+- **Aufgaben**: Das Fälligkeitsdatum ist nicht auf die Reise begrenzt; die Liste gruppiert vor/auf/nach der Reise.
 
 ## Buchung, Plan, Planung, Kalender (seit 6.4.0)
 
