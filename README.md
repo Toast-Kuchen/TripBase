@@ -1,10 +1,10 @@
 # Reiseplaner – persönliche Reiseplanungs-App (PWA, iPhone-first)
 
-Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chronologischer Reiseplan mit Timeline, Buchungen mit Segmenten, Dokumente einlesen (Rechnungen, Flug-/Zug-/Mietwagen-Bestätigungen, Tickets; als PDF, Foto oder Scan, Texterkennung auf dem Gerät), Orte (Suche, Ideen, Favoriten), Karte, Dokumente, wichtige Informationen, Kosten mit Währungen, Wetter, Kalender, Aufgaben, Packlisten, Erinnerungen, Backup/Wiederherstellung und PDF-Export. Seit 6.2.0 mit Icons, Zählern an den Reitern, einer Übersicht mit Kacheln (Buchungen, Kosten, Aufgaben, Dokumente), Status-Schildern und gebündelten Menüs.
+Offline-fähige Web-App zur Planung eigener Reisen: Reisen mit Stationen, chronologischer Reiseplan mit Timeline, Buchungen mit Segmenten, Dokumente einlesen (Rechnungen, Flug-/Zug-/Mietwagen-Bestätigungen, Tickets; als PDF, Foto oder Scan, Texterkennung auf dem Gerät), Orte (Suche, Ideen, Favoriten), Karte, Dokumente, wichtige Informationen, Kosten mit Währungen, Wetter, Kalender, Aufgaben, Packlisten, Erinnerungen, Backup/Wiederherstellung und PDF-Export. Seit 6.6.0: mehrtägige Aktivitäten (Ausflug mit Übernachtung), Flüge mit Zwischenstopp als Verbindung, einklappbare und teilbare Packliste, Aufgaben vor Reisebeginn. Seit 6.2.0 mit Icons, Zählern an den Reitern, einer Übersicht mit Kacheln (Buchungen, Kosten, Aufgaben, Dokumente), Status-Schildern und gebündelten Menüs.
 
 **Alle Daten liegen lokal im Browser (IndexedDB) auf deinem Gerät.** Es gibt kein Benutzerkonto, keinen Server und keine Cloud. Deshalb sind regelmäßige Backups wichtig (siehe [Backup und Wiederherstellung](#backup-und-wiederherstellung)).
 
-Stand: Version 6.5.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs, Tesseract.js (lokal) für die Texterkennung von Fotos und Scans. Kein Framework, kein TypeScript, kein Bundler.
+Stand: Version 6.6.0, Datenschema 3. Technik: Vanilla-JavaScript (ES-Module), IndexedDB, Service Worker, Leaflet für die Karte, pdf.js zum Lesen von PDFs, Tesseract.js (lokal) für die Texterkennung von Fotos und Scans. Kein Framework, kein TypeScript, kein Bundler.
 
 > Wichtig vorab: Die App wurde in einer Linux-Umgebung mit Chrome getestet (Unit- und End-to-End-Tests, siehe `docs/TESTBERICHT.md`). **Ein Test auf echtem iPhone-Safari steht noch aus.** Bitte nach der Installation die Checkliste unter [iPhone-Test](#iphone-test-checkliste) durchgehen.
 
@@ -127,6 +127,7 @@ Das war in dieser Umgebung nicht möglich. Bitte einmal prüfen:
 - [ ] Installation über „Zum Home-Bildschirm“, Icon und Name stimmen, Start im Vollbild
 - [ ] Flugmodus an, App neu starten: Reisen, Plan, Dokumente und Infos sind da
 - [ ] Reise anlegen, Ort suchen, einplanen; Buchung mit zwei Segmenten
+- [ ] 6.6.0 auf dem iPhone: Flug mit Zwischenstopp über Nacht (Buchung mit zwei Teilstrecken: Plan zeigt „Teil 1 von 2“, Zwischenstopp-Hinweis und „Anschluss ab …“); gebuchte Aktivität mit Enddatum (Kalender zeigt jeden Tag); Packliste: Kategorien auf- und zuklappen, „Teilen“ (Text über das Teilen-Menü, PDF); Aufgabe mit Datum vor Reisebeginn anlegen und im Plan/Kalender wiederfinden
 - [ ] PDF/Foto als Dokument anhängen und im Flugmodus öffnen
 - [ ] Buchungen → „Dokument einlesen“: PDF mit Text wählen, Felder prüfen, speichern; danach auch im Flugmodus wiederholen (pdf.js und sein Worker laufen auf Safari noch ungetestet)
 - [ ] „Dokument einlesen“ mit Foto (Kamera oder Fotos) einer Rechnung: Zuschneideblatt (Rahmen ziehen, Drehen, Automatisch), Lesen, Prüfdialog, Speichern; auch im Flugmodus. Prüfen: Dauer pro Seite, ob die Seite bei einem großen Foto neu lädt (Speicher), ob die Texterkennung auf Safari startet (WebAssembly, Worker; ohne SIMD wird der einfache Kern geladen)

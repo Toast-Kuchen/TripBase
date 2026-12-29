@@ -18,9 +18,9 @@ const tlabel=i=>`${fd(i.date)} ${i.time||''}`+(i.endDate&&i.endDate!==i.date?` �
 // ---------------------------------------------------------------- Formulare
 export async function taskForm(t,r={}){
  const[bks,st]=await Promise.all(['bookings','stations'].map(s=>rows(s,t.id)));
- const o=await form(r.id?'Aufgabe bearbeiten':'Neue Aufgabe',[{k:'title',l:'Titel',r:1},{k:'desc',l:'Beschreibung (optional)',t:'textarea'},{k:'due',l:'Fällig am',t:'date'},
+ const o=await form(r.id?'Aufgabe bearbeiten':'Neue Aufgabe',[{k:'title',l:'Titel',r:1},{k:'desc',l:'Beschreibung (optional)',t:'textarea'},{k:'due',l:'Fällig am (auch vor Reisebeginn möglich)',t:'date'},
   {k:'stationId',l:'Station (optional)',t:'select',o:optList(L.sortStations(st),'— keine —')},{k:'bookingId',l:'Verknüpfte Buchung (optional)',t:'select',o:optList(bks,'— keine —')},
-  {k:'remind',l:'Erinnerung (braucht ein Fälligkeitsdatum)',t:'select',o:L.REMIND_OPTS},{k:'done',l:'erledigt',t:'checkbox'}],{tripId:t.id,due:t.start,...r,__t:t});
+  {k:'remind',l:'Erinnerung (braucht ein Fälligkeitsdatum)',t:'select',o:L.REMIND_OPTS},{k:'done',l:'erledigt',t:'checkbox'}],{tripId:t.id,due:L.todayStr()>t.end?t.start:L.todayStr(),...r}); // ohne Datumsgrenze: Aufgaben wie Reisepass oder Visum liegen vor der Reise
  if(o)await D.put('tasks',o)}
 export async function stationForm(t,r={}){
  const pls=await rows('places',t.id);
@@ -101,13 +101,16 @@ export async function sheet(kind,id){
   btn=ab('plan','plus','In Plan übernehmen','pri')+ab('fav','star',r.fav?'Kein Favorit':'Favorit')+ab('hotel','bed','Unterkunft')+ab('photo','img','Foto')+btn}
  if(kind==='item'){
   const p=pn(r.placeId),st=L.itemStation(r,r.date,sts),bk=bks.find(x=>x.id===r.bookingId);
-  b=`<div>${esc(tlabel(r))} · ${esc(r.type||'')}</div>`+(st?`<div>Station: ${link('station',st.id,st.name)}</div>`:'')+(p?`<div>Ort: ${link('place',p.id,p.title)}</div>`:r.place?`<div>${esc(r.place)}</div>`:'')+(bk?`<div>${link('booking',bk.id,'Buchung: '+bk.title)}</div>`:'')+(r.remind?`<div>🔔 ${esc(remLabel(r.remind))}</div>`:'');
+  b=`<div>${esc(tlabel(r))} · ${esc(r.type||'')}</div>`+(st?`<div>Station: ${link('station',st.id,st.name)}</div>`:'')+(p?`<div>Ort: ${link('place',p.id,p.title)}</div>`:r.place?`<div>${esc(r.place)}</div>`:'')+(bk?`<div>${link('booking',bk.id,'Buchung: '+bk.title)}</div>`:'')+(r.remind?`<div>🔔 ${esc(remLabel(r.remind))}</div>`:'')
+   +(cv=>cv?`<div class="mut">Verbindung: Teil ${cv.pos} von ${cv.n}${cv.next?' · '+esc(L.stopLabel(cv.next)):''}${cv.prev?' · Anschluss ab '+esc(cv.prev.at):''}</div>`:'')(bk?L.connMap([bk],its).get(r.id):null);
   if(r.auto&&r.bookingId)btn=ab('tobook','ticket','Buchung bearbeiten')}
  if(kind==='booking'){
   const p=pn(r.placeId),dOf=x=>dcs.filter(y=>y.bookingId===id&&(x==null?!y.segId||!(r.segs||[]).some(s=>s.id===y.segId):y.segId===x));
-  const docLine=x=>`<div class="seg-doc"><a href="#" data-a="od:${x.id}">📎 ${esc(x.name)}</a></div>`;
-  b=`<div>${esc(r.type)} · ${esc(r.status)}${r.provider?' · '+esc(r.provider):''}${r.ref?' · Nr. '+esc(r.ref):''}</div>`+(r.date?`<div>${esc(tlabel(r))}</div>`:'')+(r.price!=null?`<div>${esc(cost(r))}${r.paid?' · bezahlt':' · offen'}</div>`:'')+(p?`<div>Ort: ${link('place',p.id,p.title)}</div>`:'')+(r.remind?`<div>🔔 ${esc(remLabel(r.remind))}</div>`:'')
-   +(Array.isArray(r.segs)?r.segs.map(s=>`<div class="mut">${esc(s.from)} → ${esc(s.to)} · ${fd(s.date)} ${s.time||''}${s.endDate?' – '+fd(s.endDate)+' '+(s.end||''):''}${s.nr?' · '+esc(s.nr):''}</div>`+dOf(s.id).map(docLine).join('')).join(''):'')
+  const docLine=x=>`<div class="seg-doc"><a href="#" data-a="od:${x.id}">📎 ${esc(x.name)}</a></div>`,so=L.stopovers(r.segs),
+   stp=i=>{const x=so.find(y=>y.i===i);return x?`<div class="cnl">${ic('link',13)} ${esc(L.stopLabel(x))}</div>`:''},
+   via=L.chains(r.segs||[]).filter(c=>c.length>1).map(c=>`<div><b>Verbindung:</b> ${[r.segs[c[0]].from,...c.map(i=>r.segs[i].to)].map(x=>esc(x||'?')).join(' → ')}</div>`).join('');
+  b=`<div>${esc(r.type)} · ${esc(r.status)}${r.provider?' · '+esc(r.provider):''}${r.ref?' · Nr. '+esc(r.ref):''}</div>`+(r.date?`<div>${esc(tlabel(r))}</div>`:'')+(r.price!=null?`<div>${esc(cost(r))}${r.paid?' · bezahlt':' · offen'}</div>`:'')+(p?`<div>Ort: ${link('place',p.id,p.title)}</div>`:'')+(r.remind?`<div>🔔 ${esc(remLabel(r.remind))}</div>`:'')+via
+   +(Array.isArray(r.segs)?r.segs.map((s,i)=>`<div class="mut">${esc(s.from)} → ${esc(s.to)} · ${fd(s.date)} ${s.time||''}${s.endDate?' – '+fd(s.endDate)+' '+(s.end||''):''}${s.nr?' · '+esc(s.nr):''}</div>`+dOf(s.id).map(docLine).join('')+stp(i)).join(''):'')
    +dOf(null).map(docLine).join('')
    +its.filter(i=>i.bookingId===id&&!i.auto).map(i=>`<div>🔗 ${link('item',i.id,i.title)} <span class="mut">${fd(i.date)}</span></div>`).join('');
   btn=ab('attach','clip','Dokument')+btn}

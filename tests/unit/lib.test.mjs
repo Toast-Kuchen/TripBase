@@ -172,3 +172,70 @@ test('slimRow: Unterkunft und Mietwagen als schlanke Zeilen, Zwischentage andere
   assert.equal(L.slimRow({i:{id:'e',type:'Unterkunft',date:'2027-02-04',time:'15:00'},d:'2027-02-04',k:'s'}),null,'eintägig = normale Zeile');
   assert.equal(L.slimRow({i:{_task:true,type:'Aufgabe',date:'2027-02-04'},d:'2027-02-04',k:'s'}),null);
 });
+
+// ---------------------------------------------------------------- 6.6.0: mehrtägige Aktivitäten, Verbindungen, Packliste, Aufgaben vor der Reise
+test('Rahmen-Eintrag: mehrtägiger Ausflug überschneidet sich nicht mit Einträgen darin, wohl aber mit anderen Ausflügen',()=>{
+  const x={id:'x',type:'Aktivität',date:'2027-02-12',time:'08:00',endDate:'2027-02-14',end:'16:00'};
+  const d={id:'d',type:'Restaurant',date:'2027-02-13',time:'19:00',dur:90};
+  const y={id:'y',type:'Aktivität',date:'2027-02-13',time:'09:00',endDate:'2027-02-15',end:'12:00'};
+  assert.ok(L.isFrame(x)&&!L.isFrame(d));
+  assert.deepEqual([...L.overlaps([x,d])],[],'Abendessen während des Ausflugs ist kein Widerspruch');
+  assert.deepEqual([...L.overlaps([x,y])].sort(),['x','y'],'zwei Ausflüge zur selben Zeit schon');
+  const n={id:'n',type:'Flug',date:'2027-02-12',time:'22:00',endDate:'2027-02-13',end:'06:00'},m={id:'m',type:'Transfer',date:'2027-02-13',time:'05:00',dur:30};
+  assert.ok(!L.isFrame(n),'Nachtflug ist kein Rahmen');assert.deepEqual([...L.overlaps([n,m])].sort(),['m','n']);
+});
+test('mehrtägige Aktivität: Nächte, Zeilen je Tag und Beschriftung',()=>{
+  const x={id:'x',type:'Aktivität',title:'Trekking',date:'2027-02-12',time:'08:00',endDate:'2027-02-14',end:'16:00'};
+  assert.equal(L.nightsOf(x),2);assert.equal(L.nightsOf({date:'2027-02-12'}),0);
+  const R=L.expand([x]);assert.deepEqual(R.map(r=>r.d+r.k),['2027-02-12s','2027-02-13c','2027-02-14e']);
+  assert.equal(L.rlabel(R[0]),'ab 08:00');assert.equal(L.rlabel(R[1]),'läuft');assert.equal(L.rlabel(R[2]),'Ende 16:00');
+  assert.equal(L.rlabel(L.expand([{...x,type:'Flug'}])[2]),'Ankunft 16:00');
+  assert.deepEqual(L.slimRow(R[1]),{lead:'läuft',tail:''});
+});
+test('Zwischenstopp: Anschluss am selben Ort, über Nacht oder am selben Tag; Rückreise und Tagesausflug sind keiner',()=>{
+  const nacht=[{from:'FRA',to:'DOH',date:'2027-03-01',time:'22:00',endDate:'2027-03-02',end:'05:30'},{from:'DOH',to:'BKK',date:'2027-03-03',time:'08:00',endDate:'2027-03-03',end:'17:10'}];
+  const so=L.stopovers(nacht);assert.equal(so.length,1);assert.deepEqual(so[0],{i:0,at:'DOH',gap:1590,nights:1,night:true});
+  assert.equal(L.stopLabel(so[0]),'Zwischenstopp in DOH · über Nacht · 26 h 30 min');
+  assert.equal(L.stopSummary(nacht),'Zwischenstopp in DOH über Nacht');assert.deepEqual(L.chains(nacht),[[0,1]]);
+  assert.equal(L.segTitle('Flug',nacht),'Flug: FRA → DOH → BKK');
+  const tag=[{from:'FRA',to:'IST',date:'2027-03-01',time:'08:00',endDate:'2027-03-01',end:'12:00'},{from:'Istanbul (IST)',to:'BKK',date:'2027-03-01',time:'14:30'}];
+  assert.equal(L.stopovers(tag)[0].gap,150,'Namen werden unscharf verglichen');assert.equal(L.stopovers(tag)[0].night,false);assert.equal(L.stopLabel(L.stopovers(tag)[0]),'Zwischenstopp in IST · 2 h 30 min');
+  const hin=[{from:'A',to:'B',date:'2027-03-01',time:'08:00'},{from:'B',to:'A',date:'2027-03-10',time:'08:00'}];
+  assert.deepEqual(L.stopovers(hin),[]);assert.equal(L.segTitle('Flug',hin),'Flug: A ⇄ B');
+  const tagesausflug=[{from:'A',to:'B',date:'2027-03-01',time:'08:00',end:'09:00'},{from:'B',to:'A',date:'2027-03-01',time:'18:00'}];
+  assert.deepEqual(L.stopovers(tagesausflug),[],'zurück zum Start ist keine Verbindung');
+  const wochenende=[{from:'A',to:'B',date:'2027-03-05',time:'18:00'},{from:'B',to:'A',date:'2027-03-06',time:'20:00'}];assert.deepEqual(L.stopovers(wochenende),[]);
+  const lang=[{from:'A',to:'B',date:'2027-03-01',time:'08:00'},{from:'B',to:'C',date:'2027-03-04',time:'08:00'}];assert.deepEqual(L.stopovers(lang),[],'drei Nächte sind ein Aufenthalt');
+  assert.equal(L.segTitle('Flug',[]),'Flug');assert.equal(L.segTitle('Zug',[{from:'X',to:'Y',date:'2027-01-01'}]),'Zug: X → Y');
+  const hr=[...nacht,{from:'BKK',to:'DOH',date:'2027-03-20',time:'01:00',endDate:'2027-03-20',end:'05:00'},{from:'DOH',to:'FRA',date:'2027-03-20',time:'09:00'}];
+  assert.deepEqual(L.chains(hr),[[0,1],[2,3]]);assert.equal(L.segTitle('Flug',hr),'Flug: FRA ⇄ BKK');
+  assert.equal(L.stopSummary(hr),'2 Zwischenstopps (1 über Nacht)');
+});
+test('Buchungsende und Zuordnung Plan-Eintrag → Verbindung',()=>{
+  const b={id:'b1',type:'Flug',status:'bestätigt',segs:[{from:'FRA',to:'DOH',date:'2027-03-01',time:'22:00',endDate:'2027-03-02',end:'05:30'},{from:'DOH',to:'BKK',date:'2027-03-03',time:'08:00',endDate:'2027-03-03',end:'17:10'}]};
+  assert.equal(L.bookingEnd(b),'2027-03-03');assert.equal(L.bookingEnd({date:'2027-03-01'}),'');assert.equal(L.bookingEnd({date:'2027-03-01',endDate:'2027-03-04'}),'2027-03-04');
+  const it=[{id:'i0',bookingId:'b1',auto:1,seg:0},{id:'i1',bookingId:'b1',auto:1,seg:1},{id:'z',bookingId:'b1',seg:1}];
+  const M=L.connMap([b],it);assert.equal(M.size,2);
+  assert.equal(M.get('i0').pos,1);assert.equal(M.get('i0').n,2);assert.equal(M.get('i0').next.at,'DOH');assert.equal(M.get('i0').nd,'2027-03-03');assert.equal(M.get('i0').nt,'08:00');assert.equal(M.get('i0').prev,null);
+  assert.equal(M.get('i1').prev.at,'DOH');assert.equal(M.get('i1').next,null);
+  assert.equal(L.connMap([{...b,status:'storniert'}],it).size,0);assert.equal(L.connMap([{id:'b2',segs:[{from:'A',to:'B',date:'2027-01-01'}]}],[]).size,0);
+});
+test('Packliste: Gruppen nach Kategorie, Sonstiges zuletzt, Text zum Teilen',()=>{
+  const pk=[{title:'Zahnbürste',cat:'',done:true},{title:'T-Shirts',cat:'Kleidung'},{title:'Jacke',cat:'kleidung',done:true},{title:'Reisepass',cat:'Papiere'},{title:'Ladekabel',cat:'Sonstiges'}];
+  const G=L.packGroups(pk);assert.deepEqual(G.map(g=>[g.cat,g.done,g.total]),[['Kleidung',1,2],['Papiere',0,1],['Sonstiges',1,2]]);
+  assert.deepEqual(G[0].items.map(x=>x.title),['Jacke','T-Shirts']);assert.deepEqual(L.packGroups([]),[]);
+  const t={name:'Thailand',start:'2027-02-03',end:'2027-02-20'};
+  assert.equal(L.packText(t,pk),['Packliste: Thailand','03.02.2027 – 20.02.2027','2 von 5 gepackt','','Kleidung (1/2)','☑ Jacke','☐ T-Shirts','','Papiere (0/1)','☐ Reisepass','','Sonstiges (1/2)','☐ Ladekabel','☑ Zahnbürste'].join('\n'));
+  assert.equal(L.packText(t,pk,{open:true}),['Packliste: Thailand','03.02.2027 – 20.02.2027','3 von 5 noch einzupacken','','Kleidung (1 offen)','☐ T-Shirts','','Papiere (1 offen)','☐ Reisepass','','Sonstiges (1 offen)','☐ Ladekabel'].join('\n'));
+  assert.equal(L.packText(null,[]).split('\n')[0],'Packliste');
+});
+test('Aufgaben vor, auf und nach der Reise einordnen',()=>{
+  const t={start:'2027-02-03',end:'2027-02-20'};
+  assert.equal(L.taskPhase('2027-01-10',t),'vor');assert.equal(L.taskPhase('2027-02-03',t),'auf');assert.equal(L.taskPhase('2027-02-20',t),'auf');assert.equal(L.taskPhase('2027-02-21',t),'nach');assert.equal(L.taskPhase('',t),'ohne');
+  assert.equal(L.taskLead('2027-01-10',t),'24 Tage vor Abreise');assert.equal(L.taskLead('2027-02-02',t),'1 Tag vor Abreise');assert.equal(L.taskLead('2027-02-03',t),'');assert.equal(L.taskLead('',t),'');
+  // Aufgaben vor Reisebeginn erscheinen im Plan, im Kalender-ICS und bei den Erinnerungen
+  const tk=[{id:'k',tripId:'t',title:'Visum',due:'2027-01-10',remind:'1440'}];
+  const R=L.expand([],L.taskRows(tk));assert.equal(R[0].d,'2027-01-10');
+  assert.equal(L.collectReminders({tasks:tk})[0].title,'Aufgabe: Visum');
+  assert.ok(L.buildIcs({tasks:tk,stamp:'20270101T000000Z'}).includes('DTSTART;VALUE=DATE:20270110'));
+});

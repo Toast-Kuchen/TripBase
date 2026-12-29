@@ -37,7 +37,10 @@ async function cal(ym){
  ts.forEach(t=>E.push({d:t.start,z:'',x:'Start: '+t.name,t:t.id,k:'s'},{d:t.end,z:'',x:'Ende: '+t.name,t:t.id,k:'e'}));
  it.filter(i=>i.date).forEach(i=>{const u=i.type==='Unterkunft',mt=i.endDate&&i.endDate>i.date;
   E.push({d:i.date,z:i.time||'',x:(u&&mt?'Check-in: ':'')+i.title,t:i.tripId,o:'item:'+i.id,k:'i',u});
-  if(mt&&['Unterkunft','Mietwagen'].includes(i.type))E.push({d:i.endDate,z:i.end||'',x:(u?'Check-out: ':'Rückgabe: ')+i.title,t:i.tripId,o:'item:'+i.id,k:'i',u})});
+  if(mt&&['Unterkunft','Mietwagen'].includes(i.type))E.push({d:i.endDate,z:i.end||'',x:(u?'Check-out: ':'Rückgabe: ')+i.title,t:i.tripId,o:'item:'+i.id,k:'i',u});
+  else if(L.isFrame(i)){ // Ausflug mit Übernachtung u. ä.: jeder Tag bis zum Ende (Nachtflüge bleiben beim Starttag)
+   for(let d=L.addDays(i.date,1),n=0;d<i.endDate&&n<400;d=L.addDays(d,1),n++)E.push({d,z:'',x:'läuft: '+i.title,t:i.tripId,o:'item:'+i.id,k:'i',u});
+   E.push({d:i.endDate,z:i.end||'',x:'Ende: '+i.title,t:i.tripId,o:'item:'+i.id,k:'i',u})}});
  tk.filter(k=>k.due&&!k.done).forEach(k=>E.push({d:k.due,z:'',x:'Aufgabe: '+k.title,t:k.tripId,o:'task:'+k.id,k:'a'}));
  const f2=d=>d.getFullYear()+'-'+pd(d.getMonth()+1),pv=new Date(y,m-2,1),nx=new Date(y,m,1),mn=f.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
  const dots=new Set(E.filter(e=>!e.u&&(e.k==='i'||e.k==='a')).map(e=>e.d)),se=new Set(ts.flatMap(t=>[t.start,t.end]));

@@ -14,8 +14,7 @@ export const BT=['Flug','Zug','Bus','Mietwagen','Fähre','Transfer','Unterkunft'
 export const bdate=b=>b.date||b.segs?.[0]?.date||'';
 const ITEM_TYPE={Restaurantreservierung:'Restaurant','Sonstige Buchung':'Sonstiges',Eintrittskarte:'Ticket'};
 
-/** Titel einer Flug-/Zugbuchung; Hin- und Rückreise zum selben Ort als „A ⇄ B“. */
-const segTitle=(type,g)=>!g.length?type:g.length>1&&g[0].from&&g[0].to&&g[0].from===g.at(-1).to?`${type}: ${g[0].from} ⇄ ${g[0].to}`:`${type}: ${g[0].from||'?'} → ${g.at(-1).to||'?'}`;
+const segTitle=L.segTitle; // Titel einer Flug-/Zugbuchung: Verbindung „A → B → C“, Hin- und Rückreise „A ⇄ B“
 
 /** Plan-Einträge, die zu einer Buchung gehören (ohne ID; rein, schreibt nichts). */
 export function mkItems(b){
@@ -42,7 +41,7 @@ export async function bookingForm(t,type,b={}){
    sub?{k:'type',l:G.l,t:'select',o:G.t,h:nw}:null,
    sg?{k:'title',l:'Bezeichnung (optional)'}:{k:'title',l:ac?'Name der Unterkunft':'Bezeichnung',r:1},
    !sg&&!mc?{k:'placeId',l:ac?'Unterkunft aus Orten':'Ort (optional)',t:'select',o:placeOpts(pls)}:null,
-   ...(sg?[{k:'segs',t:'segs'}]:[{k:'date',l:ac?'Check-in':mc?'Abholung am':'Datum',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},...(ac||mc?[{k:'endDate',l:ac?'Check-out':'Rückgabe am',t:'date',h:1},{k:'end',l:'Uhrzeit',t:'time',h:1}]:[])]),
+   ...(sg?[{k:'segs',t:'segs'}]:[{k:'date',l:ac?'Check-in':mc?'Abholung am':G.l?'Datum (Beginn)':'Datum',t:'date',h:1},{k:'time',l:'Uhrzeit',t:'time',h:1},{k:'endDate',l:ac?'Check-out':mc?'Rückgabe am':'Ende am (bei mehreren Tagen)',t:'date',h:1},{k:'end',l:'Uhrzeit',t:'time',h:1}]),
    {k:'provider',l:'Anbieter'},{k:'ref',l:'Buchungsnummer'},{k:'status',l:'Status',t:'select',o:['bestätigt','offen','storniert']},
    {k:'price',l:'Preis',t:'money',h:1},{k:'cur',l:'Währung (z. B. EUR, THB)',h:1},{k:'paid',l:'bezahlt',t:'checkbox'},
    {k:'remind',l:ac?'Erinnerung (Check-in / Check-out)':'Erinnerung',t:'select',o:L.REMIND_OPTS}];
@@ -51,6 +50,7 @@ export async function bookingForm(t,type,b={}){
   delete o.__g;
   o.cur=(o.cur||'EUR').trim().toUpperCase();
   if(sg&&!o.title)o.title=segTitle(o.type,o.segs);
+  if(o.type==='Restaurantreservierung'){o.endDate='';o.end=''}
   lsSet('bookType',o.type);
   await genItems(await D.put('bookings',o));return}}
 
@@ -126,7 +126,7 @@ export function importDoc(t,after=route){
 
 export async function bookTab(c,t){
  const bk=(await rows('bookings',t.id)).sort((a,b)=>bdate(a).localeCompare(bdate(b))),act=bk.filter(b=>b.status!=='storniert'),tot=L.sumByCurrency(act.filter(b=>b.price!=null)),eur=S.eur?L.totalEur(tot,S.rates):null;
- const ST={bestätigt:'ok',offen:'wn',storniert:'no'},sub=b=>`${esc(b.type)} · ${fd(bdate(b))}${b.endDate&&b.endDate!==b.date?' → '+fd(b.endDate):''}${b.price!=null?' · '+cost(b):''}`;
+ const ST={bestätigt:'ok',offen:'wn',storniert:'no'},sub=b=>`${esc(b.type)} · ${fd(bdate(b))}${L.bookingEnd(b)?' → '+fd(L.bookingEnd(b)):''}${L.stopSummary(b.segs)?' · '+esc(L.stopSummary(b.segs)):''}${b.price!=null?' · '+cost(b):''}`;
  c.innerHTML=`<div class="row"><div><h2 style="margin:.2em 0 0">Buchungen</h2></div><button class="sm" data-inv>${ic('scan',18)} Dokument einlesen</button></div>`
   +sum(bk.length?`${bk.length} ${bk.length===1?'Buchung':'Buchungen'}`:'',act.length&&act.some(b=>b.paid)?`${act.filter(b=>b.paid).length} bezahlt`:'',eur!=null?'ca. '+Math.round(eur).toLocaleString('de-DE')+' €':'')
   +(bk.map(b=>card('booking',b.id,esc(b.title),sub(b),badgeIc(b.type),`<span class="bds">${bdg(b.status,ST[b.status]||'')}${b.paid&&b.status!=='storniert'?bdg('bezahlt','ok'):''}</span>`)).join('')||'<p class="mut">Noch keine Buchungen. Tippe auf +.</p>')+fab

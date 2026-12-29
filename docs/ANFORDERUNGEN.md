@@ -63,7 +63,7 @@ Version 2 und spätere Ausbaustufen sind nicht Teil des MVP und **nicht implemen
 | 2 | mehrere Stationen | erfüllt, ohne Stationsbild | Browser-Test |
 | 3 | Plan chronologisch und nach Tagen | erfüllt | Unit- und Browser-Tests |
 | 4 | Einträge ohne Uhrzeit sichtbar | erfüllt | Browser-Test |
-| 5 | Buchungen mit mehreren Segmenten, im Plan | erfüllt | Browser-Test |
+| 5 | Buchungen mit mehreren Segmenten, im Plan (seit 6.6.0 auch als Verbindung mit Zwischenstopp, z. B. über Nacht) | erfüllt | Unit- und Browser-Tests |
 | 6 | Orte online suchen (seit 6.5.0 mit Karte, Kategorie + Umkreis, unscharfem Namen, Vorschau), auswählen, manuell anlegen | erfüllt mit nachgebildeter Suche | Browser-Tests; keine Live-Abfrage |
 | 7 | gespeicherte Orte offline abrufbar | erfüllt | Browser-Test (offline) |
 | 8 | Karte mit Orten/Stationen, wenn online | erfüllt mit nachgebildeten Kacheln | Browser-Test |
@@ -71,7 +71,7 @@ Version 2 und spätere Ausbaustufen sind nicht Teil des MVP und **nicht implemen
 | 10 | Infos offline schnell zugänglich | erfüllt | Browser-Tests |
 | 11 | Kosten und Originalwährungen | erfüllt | Unit- und Browser-Tests |
 | 12 | Kalender navigiert zum Datensatz | erfüllt | Browser-Test |
-| 13 | Aufgaben und Packlisten | erfüllt | Browser-Tests |
+| 13 | Aufgaben (auch vor Reisebeginn) und Packlisten (einklappbar, als Ganzes teilbar, seit 6.6.0) | erfüllt | Unit- und Browser-Tests |
 | 14 | Daten offline anzeigen und bearbeiten | erfüllt | Browser-Test (offline bearbeiten) |
 | 15 | Backup erstellen, auf frischer Installation wiederherstellen | erfüllt (Chrome) | Browser-Tests `fresh-install` |
 | 16 | auf iPhone-Safari installiert und genutzt | **offen, nicht geprüft** | siehe README-Checkliste |
